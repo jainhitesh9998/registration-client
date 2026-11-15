@@ -103,6 +103,12 @@ public class GenericController extends BaseController {
 	protected static final Logger LOGGER = AppConfig.getLogger(GenericController.class);
 
 	private static final String TAB_LABEL_ERROR_CLASS = "tabErrorLabel";
+	/** Style class on the node of a field that blocks the current step (red label/border, see application.css). */
+	private static final String FIELD_INVALID_CLASS = "fieldInvalid";
+	/** How many field names the step error line lists before summarising the rest as "+N more". */
+	private static final int MAX_LISTED_INVALID_FIELDS = 4;
+	/** True once Continue was refused on the current step: field edits then re-check the step and update the error line. */
+	private boolean stepErrorShown;
 	private static final String LABEL_CLASS = "additionaInfoReqIdLabel";
 	private static final String NAV_LABEL_CLASS = "navigationLabel";
 	private static final String TEXTFIELD_CLASS = "preregFetchBtnStyle";
@@ -185,6 +191,7 @@ public class GenericController extends BaseController {
 	}
 	
 	private void initialize(RegistrationDTO registrationDTO) {
+		stepErrorShown = false;
 		orderedScreens.clear();
 		fxControlMap.clear();
 		hierarchyLevels.clear();
@@ -653,13 +660,13 @@ public class GenericController extends BaseController {
 				return false;
 			}
 
-			for(UiFieldDTO field : result.get().getFields()) {
-				if(getFxControl(field.getId()) != null && !getFxControl(field.getId()).canContinue()) {
-					LOGGER.error("Screen validation , fieldId : {} has invalid value", field.getId()); 
-					showInvalidFieldNotification(field);
-					isValid = false;
-					break;
-				}
+			List<UiFieldDTO> invalidFields = getInvalidFields(result.get());
+			markInvalidFields(result.get(), invalidFields);
+			if (!invalidFields.isEmpty()) {
+				invalidFields.forEach(field -> LOGGER.error("Screen validation , fieldId : {} has invalid value", field.getId()));
+				showInvalidFieldNotification(invalidFields);
+				scrollToField(getFxControl(invalidFields.get(0).getId()).getNode());
+				isValid = false;
 			}
 		}
 		if (isValid) {
@@ -678,18 +685,113 @@ public class GenericController extends BaseController {
 		this.notification = notification;
 	}
 
-	private void showInvalidFieldNotification(UiFieldDTO field) {
-		FxControl control = getFxControl(field.getId());
-		String reason = control.getInvalidReason();
-		if (reason != null && !reason.isBlank()) {
-			notification.setTooltip(new Tooltip(reason));
-			notification.setText(reason);
-			return;
+	/** Fields of the screen that block Continue, in screen order. */
+	private List<UiFieldDTO> getInvalidFields(UiScreenDTO screen) {
+		return screen.getFields().stream()
+				.filter(field -> getFxControl(field.getId()) != null && !getFxControl(field.getId()).canContinue())
+				.collect(Collectors.toList());
+	}
+
+	/** Highlights every blocking field of the screen and clears the highlight from the others. */
+	private void markInvalidFields(UiScreenDTO screen, List<UiFieldDTO> invalidFields) {
+		for (UiFieldDTO field : screen.getFields()) {
+			FxControl control = getFxControl(field.getId());
+			if (control == null || control.getNode() == null)
+				continue;
+			control.getNode().getStyleClass().remove(FIELD_INVALID_CLASS);
+			if (invalidFields.contains(field))
+				control.getNode().getStyleClass().add(FIELD_INVALID_CLASS);
 		}
-		showHideErrorNotification(control.getUiSchemaDTO().getLabel().getOrDefault(ApplicationContext.applicationLanguage(), field.getId()));
+	}
+
+	/**
+	 * One line naming everything that blocks the step: the field's own reason when a single field blocks it and can
+	 * say why (exception photo, document types), otherwise the labels of all blocking fields.
+	 */
+	private void showInvalidFieldNotification(List<UiFieldDTO> invalidFields) {
+		stepErrorShown = true;
+		String language = ApplicationContext.applicationLanguage();
+		List<String> names = invalidFields.stream()
+				.map(field -> field.getLabel() == null ? field.getId() : field.getLabel().getOrDefault(language, field.getId()))
+				.collect(Collectors.toList());
+		String reason = getFxControl(invalidFields.get(0).getId()).getInvalidReason();
+		String text;
+		if (invalidFields.size() == 1 && reason != null && !reason.isBlank()) {
+			text = reason;
+		} else {
+			List<String> listed = new ArrayList<>(names.subList(0, Math.min(names.size(), MAX_LISTED_INVALID_FIELDS)));
+			if (names.size() > MAX_LISTED_INVALID_FIELDS) {
+				listed.add(getMessageOrDefault("SCREEN_FIELDS_MORE", "+{0} more")
+						.replace("{0}", String.valueOf(names.size() - MAX_LISTED_INVALID_FIELDS)));
+			}
+			text = getMessageOrDefault("SCREEN_FIELDS_TO_FIX", "Complete or correct the highlighted fields to continue:")
+					+ " " + String.join(", ", listed);
+		}
+		Tooltip toolTip = new Tooltip(String.join("\n", names));
+		toolTip.setWrapText(true);
+		notification.setTooltip(toolTip);
+		notification.setText(text);
+	}
+
+	private String getMessageOrDefault(String key, String fallback) {
+		java.util.ResourceBundle bundle = ApplicationContext.getBundle(ApplicationContext.applicationLanguage(), RegistrationConstants.MESSAGES);
+		return bundle != null && bundle.containsKey(key) ? bundle.getString(key) : fallback;
+	}
+
+	/** Scrolls the step's scroll pane so the node is in view (top of the node with a little room above). */
+	private void scrollToField(Node node) {
+		if (node == null)
+			return;
+		javafx.scene.Parent parent = node.getParent();
+		while (parent != null && !(parent instanceof ScrollPane))
+			parent = parent.getParent();
+		if (parent == null || ((ScrollPane) parent).getContent() == null)
+			return;
+		ScrollPane scrollPane = (ScrollPane) parent;
+		Node content = scrollPane.getContent();
+		double contentHeight = content.getLayoutBounds().getHeight();
+		double viewportHeight = scrollPane.getViewportBounds().getHeight();
+		if (contentHeight <= viewportHeight)
+			return;
+		double nodeTop = content.sceneToLocal(node.localToScene(node.getLayoutBounds())).getMinY();
+		double target = (nodeTop - 24) / (contentHeight - viewportHeight);
+		scrollPane.setVvalue(Math.max(scrollPane.getVmin(), Math.min(scrollPane.getVmax(), target)));
+	}
+
+	/**
+	 * After Continue was refused, re-checks the current step whenever a field changes so the highlight and the error
+	 * line follow the operator's corrections (and disappear once the step is complete).
+	 */
+	public void revalidateCurrentStep() {
+		if (!stepErrorShown || anchorPane == null || getRegistrationDTOFromSession() == null)
+			return;
+		Node lookup = anchorPane.lookup(HASH + getRegistrationDTOFromSession().getRegistrationId());
+		if (!(lookup instanceof TabPane))
+			return;
+		// selectedIndex, not selectedItem: a refused Continue re-selects the old step from inside the index listener,
+		// after which selectedItem can still point at the step that was refused
+		TabPane tabPane = (TabPane) lookup;
+		int index = tabPane.getSelectionModel().getSelectedIndex();
+		if (index < 0 || index >= tabPane.getTabs().size())
+			return;
+		Tab tab = tabPane.getTabs().get(index);
+		Optional<UiScreenDTO> screen = orderedScreens.values().stream()
+				.filter(s -> s.getName().equals(tab.getId().replace("_tab", EMPTY))).findFirst();
+		if (screen.isEmpty())
+			return;
+		List<UiFieldDTO> invalidFields = getInvalidFields(screen.get());
+		markInvalidFields(screen.get(), invalidFields);
+		if (invalidFields.isEmpty()) {
+			showHideErrorNotification(null);
+			tab.getStyleClass().remove(TAB_LABEL_ERROR_CLASS);
+		} else {
+			showInvalidFieldNotification(invalidFields);
+		}
 	}
 
 	public void showHideErrorNotification(String fieldName) {
+		if (fieldName == null)
+			stepErrorShown = false;
 		Tooltip toolTip = new Tooltip(fieldName);
 		toolTip.prefWidthProperty().bind(notification.widthProperty());
 		toolTip.setWrapText(true);
@@ -709,15 +811,12 @@ public class GenericController extends BaseController {
 				break;
 			}
 
-			Optional<UiFieldDTO> invalidField = screen.getFields()
-					.stream()
-					.filter( field -> getFxControl(field.getId()) != null &&
-							getFxControl(field.getId()).canContinue() == false )
-					.findFirst();
-			boolean anyInvalidField = invalidField.isPresent();
+			List<UiFieldDTO> invalidFields = getInvalidFields(screen);
+			markInvalidFields(screen, invalidFields);
+			boolean anyInvalidField = !invalidFields.isEmpty();
 			if (anyInvalidField) {
 				// tell the operator what blocks the step, like isScreenValid does when moving between steps
-				showInvalidFieldNotification(invalidField.get());
+				showInvalidFieldNotification(invalidFields);
 			}
 
 			Optional<Tab> result = tabPane.getTabs().stream()
@@ -1071,7 +1170,10 @@ public class GenericController extends BaseController {
 
 	public void refreshFields() {
 		orderedScreens.values().forEach(screen -> { refreshScreenVisibility(screen.getName()); });
-		showHideErrorNotification(null);
+		if (stepErrorShown)
+			revalidateCurrentStep();
+		else
+			showHideErrorNotification(null);
 	}
 
 	/*public List<UiFieldDTO> getProofOfExceptionFields() {

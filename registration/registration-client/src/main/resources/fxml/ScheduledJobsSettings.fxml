@@ -5,60 +5,71 @@
 <?import java.lang.*?>
 <?import javafx.scene.layout.*?>
 
-<GridPane fx:id="jobSettingsRoot" prefHeight="600.0" prefWidth="800.0" xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1" fx:controller="io.mosip.registration.controller.settings.impl.ScheduledJobsSettingsController">
+<!-- Scheduled jobs settings (ScheduledJobsSettingsController). Page template: app bar, page header (breadcrumb +
+     title), one card listing every job as a row (name, next/last run, cron, run now). The controller fills
+     contentPane. Same fx:ids / node types as before. -->
+<GridPane fx:id="jobSettingsRoot" prefHeight="600.0" prefWidth="800.0" styleClass="parentPane" xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1" fx:controller="io.mosip.registration.controller.settings.impl.ScheduledJobsSettingsController">
   <columnConstraints>
-    <ColumnConstraints hgrow="SOMETIMES" percentWidth="100.0" />
+    <ColumnConstraints hgrow="ALWAYS" percentWidth="100.0" />
   </columnConstraints>
   <rowConstraints>
-    <RowConstraints percentHeight="100.0" vgrow="SOMETIMES" />
+    <RowConstraints percentHeight="100.0" vgrow="ALWAYS" />
   </rowConstraints>
    <children>
       <GridPane>
         <columnConstraints>
-          <ColumnConstraints hgrow="SOMETIMES" percentWidth="100.0" />
+          <ColumnConstraints hgrow="ALWAYS" percentWidth="100.0" />
         </columnConstraints>
         <rowConstraints>
-          <RowConstraints percentHeight="6.0" vgrow="SOMETIMES" />
-          <RowConstraints minHeight="10.0" percentHeight="8.0" prefHeight="30.0" vgrow="SOMETIMES" />
-            <RowConstraints minHeight="10.0" percentHeight="86.0" prefHeight="30.0" vgrow="SOMETIMES" />
+          <RowConstraints percentHeight="5.5" vgrow="NEVER" />
+          <RowConstraints percentHeight="10.0" valignment="CENTER" vgrow="NEVER" />
+          <RowConstraints percentHeight="84.5" vgrow="ALWAYS" />
         </rowConstraints>
          <children>
             <GridPane fx:id="header">
               <columnConstraints>
-                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="100.0" prefWidth="100.0" />
+                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
               </columnConstraints>
               <rowConstraints>
-                <RowConstraints minHeight="10.0" percentHeight="100.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
               </rowConstraints>
               <children>
                     <fx:include fx:id="Header" prefHeight="${header.height}" prefWidth="${header.width}" source="Header.fxml" />
                </children>
             </GridPane>
-            <HBox alignment="CENTER_LEFT" styleClass="pageHeader" GridPane.rowIndex="1">
-               <children>
-                  <Label fx:id="headerLabel" alignment="CENTER" styleClass="mainHeader" textAlignment="CENTER" GridPane.rowIndex="1" />
-               </children>
-            </HBox>
-            <GridPane GridPane.rowIndex="2">
+            <GridPane styleClass="pageHeaderGrid" GridPane.rowIndex="1">
               <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="2.0" prefWidth="100.0" />
-                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="96.0" prefWidth="100.0" />
-                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="2.0" prefWidth="100.0" />
+                <ColumnConstraints hgrow="ALWAYS" />
               </columnConstraints>
               <rowConstraints>
-                <RowConstraints minHeight="10.0" percentHeight="5.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="10.0" percentHeight="90.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="10.0" percentHeight="5.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                <RowConstraints valignment="CENTER" vgrow="ALWAYS" />
               </rowConstraints>
                <children>
-                  <ScrollPane fx:id="contentPane" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                     <opaqueInsets>
-                        <Insets top="20.0" />
-                     </opaqueInsets>
-                  </ScrollPane>
-                  <StackPane fx:id="progressIndicatorPane" visible="false" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                  <VBox alignment="CENTER_LEFT" styleClass="pageHeaderTitles">
                      <children>
-                        <ProgressIndicator fx:id="progressIndicator" prefHeight="100.0" prefWidth="100.0" progress="0.0" />
+                        <HBox alignment="CENTER_LEFT" styleClass="breadcrumb">
+                           <children>
+                              <Button mnemonicParsing="false" onAction="#goToHomePage" styleClass="homeButton" text="%home" />
+                              <Label styleClass="headerLabel" text="%/settings" />
+                           </children>
+                        </HBox>
+                        <Label fx:id="headerLabel" styleClass="mainHeader" />
+                     </children>
+                  </VBox>
+               </children>
+            </GridPane>
+            <GridPane styleClass="pageBody" GridPane.rowIndex="2">
+              <columnConstraints>
+                <ColumnConstraints hgrow="ALWAYS" percentWidth="100.0" />
+              </columnConstraints>
+              <rowConstraints>
+                <RowConstraints percentHeight="100.0" vgrow="ALWAYS" />
+              </rowConstraints>
+               <children>
+                  <ScrollPane fx:id="contentPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="contentCard, settingsListCard" />
+                  <StackPane fx:id="progressIndicatorPane" visible="false">
+                     <children>
+                        <ProgressIndicator fx:id="progressIndicator" maxHeight="64.0" maxWidth="64.0" progress="0.0" />
                      </children>
                   </StackPane>
                </children>

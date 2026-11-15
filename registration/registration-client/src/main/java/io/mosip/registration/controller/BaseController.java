@@ -890,6 +890,48 @@ public class BaseController {
 		}
 	}
 
+	/**
+	 * Recolours a legacy icon (pink, black, or drawn on a white / grey square) to one theme colour, so settings and
+	 * device icons match the rest of the UI without replacing the image assets: the darker or more saturated a pixel
+	 * is against the icon's lightest tone, the more opaque it becomes in the tint colour; white goes transparent.
+	 */
+	public static void tintIcon(ImageView imageView, String color) {
+		Image source = imageView.getImage();
+		if (source == null || source.getPixelReader() == null || source.getWidth() < 1 || source.getHeight() < 1)
+			return;
+		javafx.scene.image.PixelReader reader = source.getPixelReader();
+		int width = (int) source.getWidth();
+		int height = (int) source.getHeight();
+		double darkest = 1.0;
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				javafx.scene.paint.Color pixel = reader.getColor(x, y);
+				if (pixel.getOpacity() > 0.5)
+					darkest = Math.min(darkest, luminance(pixel));
+			}
+		}
+		double range = Math.max(0.05, 1.0 - darkest);
+		javafx.scene.paint.Color tint = javafx.scene.paint.Color.web(color);
+		WritableImage tinted = new WritableImage(width, height);
+		PixelWriter writer = tinted.getPixelWriter();
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				javafx.scene.paint.Color pixel = reader.getColor(x, y);
+				double ink = Math.min(1.0, Math.max(0.0, (1.0 - luminance(pixel)) / range));
+				writer.setColor(x, y, new javafx.scene.paint.Color(tint.getRed(), tint.getGreen(), tint.getBlue(),
+						pixel.getOpacity() * ink));
+			}
+		}
+		imageView.setImage(tinted);
+	}
+
+	private static double luminance(javafx.scene.paint.Color pixel) {
+		return 0.2126 * pixel.getRed() + 0.7152 * pixel.getGreen() + 0.0722 * pixel.getBlue();
+	}
+
+	/** The theme's primary colour (application.css -mx-primary), for {@link #tintIcon}. */
+	public static final String ICON_TINT = "#4A2BC2";
+
 	protected String getLabelOrDefault(String key, String fallback) {
 		try {
 			ResourceBundle labels = ApplicationContext.getBundle(ApplicationContext.applicationLanguage(),

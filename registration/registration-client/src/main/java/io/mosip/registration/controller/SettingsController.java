@@ -25,16 +25,21 @@ import io.mosip.registration.dto.schema.SettingsSchema;
 import io.mosip.registration.exception.RegBaseCheckedException;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.HPos;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.RowConstraints;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -124,51 +129,68 @@ public class SettingsController extends BaseController {
 		}
 	}
 
+	/**
+	 * One row per settings page, like the home screen's quick actions: icon tile, page name, an "add shortcut" pin
+	 * for device settings, and a chevron. Clicking the row opens the page.
+	 */
 	private void addContentToGridPane(GridPane gridPane, List<SettingsSchema> settings) throws RegBaseCheckedException {
 		int rowIndex = 0;
-		int columnIndex = 0;
 		for (SettingsSchema schema : settings) {
-			VBox vbox = new VBox();
-			vbox.setAlignment(Pos.TOP_CENTER);
-			vbox.setId(schema.getName());
+			GridPane row = new GridPane();
+			row.setId(schema.getName());
+			row.getStyleClass().addAll("homeTile", "listRow", "settingsRow");
+			ColumnConstraints iconColumn = new ColumnConstraints(52);
+			ColumnConstraints textColumn = new ColumnConstraints();
+			textColumn.setHgrow(Priority.ALWAYS);
+			ColumnConstraints actionColumn = new ColumnConstraints();
+			actionColumn.setHalignment(HPos.RIGHT);
+			ColumnConstraints chevronColumn = new ColumnConstraints(24);
+			chevronColumn.setHalignment(HPos.RIGHT);
+			row.getColumnConstraints().addAll(iconColumn, textColumn, actionColumn, chevronColumn);
+
+			StackPane iconTile = new StackPane();
+			iconTile.getStyleClass().add("rowIcon");
+			iconTile.setId(schema.getName());
+			ImageView imageView = new ImageView(getImage(schema.getIcon(), true));
+			imageView.setFitWidth(22);
+			imageView.setFitHeight(22);
+			imageView.setPreserveRatio(true);
+			tintIcon(imageView, ICON_TINT);
+			iconTile.getChildren().add(imageView);
+			row.add(iconTile, 0, 0);
 
 			Label label = new Label(schema.getLabel().get(ApplicationContext.applicationLanguage()));
-			label.getStyleClass().add("settingsLabel");
+			label.getStyleClass().addAll("settingsLabel", "rowTitle", "operationalTitle");
 			label.setWrapText(true);
-
-			HBox hBox = new HBox();
-			hBox.setAlignment(Pos.TOP_CENTER);
-			hBox.setId(schema.getName());
-
-			HBox imageHBox = new HBox();
-			ImageView imageView = new ImageView(getImage(schema.getIcon(), true));
-			imageView.setFitWidth(45);
-			imageView.setFitHeight(45);
-			imageHBox.setOnMouseClicked(event -> {
-				loadFXML(schema.getFxml(), label.getText());
-			});
-			imageHBox.getChildren().add(imageView);
-			hBox.getChildren().add(imageHBox);
+			row.add(label, 1, 0);
 
 			if (schema.getName().equalsIgnoreCase(RegistrationConstants.DEVICE_SETTINGS_NAME)) {
+				Button shortCutButton = new Button();
+				shortCutButton.getStyleClass().addAll("iconButton", "settingsShortcutButton");
 				ImageView shortCutIcon = new ImageView(getImage(RegistrationConstants.SHORTCUT_ICON, true));
-				shortCutIcon.setFitWidth(20);
-				shortCutIcon.setFitHeight(20);
-				shortCutIcon.setOnMouseClicked(event -> {
+				shortCutIcon.setFitWidth(18);
+				shortCutIcon.setFitHeight(18);
+				tintIcon(shortCutIcon, ICON_TINT);
+				shortCutButton.setGraphic(shortCutIcon);
+				shortCutButton.setTooltip(new Tooltip(
+						applicationContext.getApplicationLanguageLabelBundle().getString("addShortcut")));
+				shortCutButton.setOnAction(event -> {
+					event.consume();
 					createShortCut(schema);
 				});
-
-				Tooltip tooltip = new Tooltip(
-						applicationContext.getApplicationLanguageLabelBundle().getString("addShortcut"));
-				Tooltip.install(shortCutIcon, tooltip);
-				hBox.getChildren().add(shortCutIcon);
+				// the pin is its own action: keep its click from opening the page
+				shortCutButton.addEventHandler(MouseEvent.MOUSE_CLICKED, MouseEvent::consume);
+				row.add(shortCutButton, 2, 0);
 			}
 
-			vbox.getChildren().addAll(hBox, label);
+			Label chevron = new Label("\u203A");
+			chevron.getStyleClass().add("rowChevron");
+			row.add(chevron, 3, 0);
 
-			gridPane.add(vbox, columnIndex, rowIndex);
-			rowIndex = (columnIndex == 3) ? (rowIndex + 1) : rowIndex;
-			columnIndex = (columnIndex == 3) ? 0 : (columnIndex + 1);
+			row.setOnMouseClicked(event -> loadFXML(schema.getFxml(), label.getText()));
+			changeNodeOrientation(row);
+
+			gridPane.add(row, 0, rowIndex++);
 		}
 	}
 
@@ -228,34 +250,11 @@ public class SettingsController extends BaseController {
 
 	private GridPane createGridPane(int size) {
 		GridPane gridPane = new GridPane();
-		gridPane.setHgap(10);
-		gridPane.setVgap(10);
-
-		if (size <= 4) {
-			RowConstraints rowConstraint = new RowConstraints();
-			rowConstraint.setPercentHeight(25);
-			gridPane.getRowConstraints().add(rowConstraint);
-		} else {
-			int ceilOfSize = (size % 4 == 0) ? size : (size + (4 - size % 4));
-			for (int index = 1; index <= ceilOfSize / 4; index++) {
-				RowConstraints rowConstraint = new RowConstraints();
-				rowConstraint.setPercentHeight(25);
-				gridPane.getRowConstraints().add(rowConstraint);
-			}
-		}
-
-		ColumnConstraints columnConstraint1 = new ColumnConstraints();
-		columnConstraint1.setPercentWidth(25);
-		ColumnConstraints columnConstraint2 = new ColumnConstraints();
-		columnConstraint2.setPercentWidth(25);
-		ColumnConstraints columnConstraint3 = new ColumnConstraints();
-		columnConstraint3.setPercentWidth(25);
-		ColumnConstraints columnConstraint4 = new ColumnConstraints();
-		columnConstraint4.setPercentWidth(25);
-
-		gridPane.getColumnConstraints().addAll(columnConstraint1, columnConstraint2, columnConstraint3,
-				columnConstraint4);
-
+		gridPane.setVgap(8);
+		ColumnConstraints columnConstraint = new ColumnConstraints();
+		columnConstraint.setHgrow(Priority.ALWAYS);
+		columnConstraint.setFillWidth(true);
+		gridPane.getColumnConstraints().add(columnConstraint);
 		return gridPane;
 	}
 

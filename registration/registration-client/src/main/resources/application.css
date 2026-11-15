@@ -4894,3 +4894,300 @@ Working on new Css by taleev
 .reviewHeaderRow {
 	-fx-spacing: 12;
 }
+
+/* --- Step validation: fields that block Continue ------------------------- */
+/* GenericController adds .fieldInvalid to each blocking field's node on a refused Continue and removes it as the
+   operator fixes them; the line next to Continue lists the same fields. */
+.fieldInvalid .demoGraphicFieldLabel,
+.fieldInvalid .buttonsLabel {
+	-fx-text-fill: -mx-danger;
+}
+
+.fieldInvalid .genderButton,
+.fieldInvalid .residence {
+	-fx-border-color: -mx-danger;
+}
+
+.fieldInvalid .demoGraphicTextField:disabled,
+.fieldInvalid .combo-box.demoGraphicTextField,
+.fieldInvalid .text-field.demoGraphicTextField {
+	-fx-background-color: -mx-danger, -mx-field;
+	-fx-background-insets: 0, 1;
+}
+
+.fieldInvalid .check-box > .box {
+	-fx-background-color: -mx-danger, -mx-surface;
+	-fx-background-insets: 0, 2;
+}
+
+.registrationErrorMsg {
+	-fx-font-size: 14px;
+	-fx-font-family: 'Noto Sans Medium';
+}
+
+/* Document field: why the type list is empty, or what is still missing */
+.documentFieldHint {
+	-fx-text-fill: -mx-danger;
+	-fx-font-size: 13px;
+	-fx-padding: 2 0 0 0;
+}
+
+/* --- Settings: dialog, scheduled jobs, global config, devices ------------- */
+.settingsDialog {
+	-fx-background-color: -mx-surface;
+	-fx-border-color: -mx-border;
+	-fx-border-width: 1;
+	-fx-background-radius: 12;
+	-fx-border-radius: 12;
+}
+
+.settingsDialogHeader {
+	-fx-padding: 0 12 0 24;
+	-fx-border-color: transparent transparent -mx-border-subtle transparent;
+	-fx-border-width: 0 0 1 0;
+	-fx-spacing: 12;
+}
+
+.settingsDialogTitle {
+	-fx-font-family: 'Noto Sans SemiBold';
+	-fx-font-size: 18px;
+	-fx-text-fill: -mx-text;
+}
+
+.dialogCloseButton {
+	-fx-font-size: 14px;
+	-fx-text-fill: -mx-text-secondary;
+	-fx-border-color: transparent;
+	-fx-background-color: transparent;
+}
+
+.settingsRow {
+	-fx-background-radius: 10;
+	-fx-border-color: transparent;
+	-fx-border-width: 0;
+	-fx-padding: 10 12 10 12;
+	-fx-min-height: 60px;
+}
+
+.settingsRow:hover {
+	-fx-background-color: -mx-primary-soft;
+	-fx-border-color: transparent;
+}
+
+.settingsRow .settingsLabel {
+	-fx-font-size: 15px;
+	-fx-text-fill: -mx-text;
+}
+
+.settingsShortcutButton {
+	-fx-min-width: 36px;
+	-fx-min-height: 36px;
+	-fx-max-width: 36px;
+	-fx-max-height: 36px;
+}
+
+/* scheduled jobs: one row per job inside a single card */
+.settingsListCard {
+	-fx-padding: 4 20 4 20;
+}
+
+.settingsListCard > .viewport {
+	-fx-background-color: -mx-surface;
+}
+
+.jobRow,
+.jobRow.syncJobStyle {
+	-fx-background-color: transparent;
+	-fx-background-radius: 0;
+	-fx-border-color: transparent transparent -mx-border-subtle transparent;
+	-fx-border-width: 0 0 1 0;
+	-fx-border-radius: 0;
+	-fx-effect: null;
+	-fx-padding: 14 0 14 0;
+	-fx-cursor: default;
+}
+
+.jobName,
+.jobRow .operationalTitle {
+	-fx-font-family: 'Noto Sans Medium';
+	-fx-font-size: 15px;
+	-fx-text-fill: -mx-text;
+}
+
+.jobMeta,
+.jobRow .operationalDetails {
+	-fx-font-size: 13px;
+	-fx-text-fill: -mx-text-muted;
+}
+
+.jobRow .syncJobLabel {
+	-fx-font-size: 12px;
+	-fx-text-fill: -mx-text-muted;
+	-fx-pref-width: -1;
+}
+
+.jobRow .syncJobTextField {
+	-fx-font-family: 'Noto Sans';
+	-fx-font-size: 14px;
+	-fx-text-fill: -mx-text;
+	-fx-pref-width: 200px;
+	-fx-pref-height: 40px;
+}
+
+.jobRow .syncJobTextField.readOnly {
+	-fx-background-color: -mx-border-subtle, -mx-surface-muted;
+	-fx-text-fill: -mx-text-secondary;
+}
+
+.jobRow .syncJobButton {
+	-fx-font-size: 14px;
+	-fx-pref-width: -1;
+	-fx-pref-height: 40px;
+	-fx-padding: 0 16 0 16;
+}
+
+.jobRunButton {
+	-fx-pref-height: 40px;
+	-fx-min-width: 120px;
+	-fx-graphic-text-gap: 8;
+}
+
+/* global config: table inside the card */
+.settingsTableScroll,
+.settingsTableScroll > .viewport {
+	-fx-background-color: transparent;
+	-fx-background-insets: 0;
+	-fx-padding: 0;
+}
+
+.settingsTableScroll .table-cell {
+	-fx-font-size: 14px;
+}
+
+.settingsTableScroll .settingsTextField {
+	-fx-pref-height: 34px;
+	-fx-font-size: 14px;
+}
+
+/* devices: toolbar card, then a grid of device cards */
+.deviceToolbar {
+	-fx-padding: 16 20 16 20;
+}
+
+.deviceToolbar .settingsLabelStyle {
+	-fx-font-size: 15px;
+}
+
+.deviceToolbar .deviceSettingsTextFieldStyle {
+	-fx-pref-height: 40px;
+	-fx-pref-width: 140px;
+	-fx-font-size: 14px;
+}
+
+.deviceListScroll,
+.deviceListScroll > .viewport {
+	-fx-background-color: transparent;
+	-fx-background-insets: 0;
+	-fx-padding: 0;
+}
+
+.deviceGrid {
+	-fx-padding: 2;
+}
+
+.deviceCard {
+	-fx-padding: 20;
+}
+
+.deviceIcon {
+	-fx-min-width: 56px;
+	-fx-max-width: 56px;
+	-fx-min-height: 56px;
+	-fx-max-height: 56px;
+	-fx-background-radius: 12;
+}
+
+.deviceCardTitle {
+	-fx-font-family: 'Noto Sans SemiBold';
+	-fx-font-size: 16px;
+	-fx-text-fill: -mx-text;
+}
+
+.deviceCard .deviceDetailsLabel {
+	-fx-font-family: 'Noto Sans';
+	-fx-font-size: 14px;
+	-fx-text-fill: -mx-text-secondary;
+	-fx-line-spacing: 2;
+}
+
+.jobListHeader {
+	-fx-padding: 14 0 6 0;
+	-fx-border-color: transparent transparent -mx-border-subtle transparent;
+	-fx-border-width: 0 0 1 0;
+}
+
+.jobListHeader .syncJobLabel {
+	-fx-pref-width: -1;
+	-fx-min-width: 160px;
+	-fx-font-family: 'Noto Sans Medium';
+	-fx-font-size: 13px;
+	-fx-text-fill: -mx-text-muted;
+}
+
+#jobSettingsRoot .scroll-pane.settingsListCard,
+#jobSettingsRoot .scroll-pane.settingsListCard > .viewport {
+	-fx-background: -mx-surface;
+	-fx-background-color: -mx-surface;
+}
+
+#jobSettingsRoot .scroll-pane.settingsListCard {
+	-fx-background-color: -mx-surface;
+	-fx-background-radius: 12;
+	-fx-border-color: -mx-border-subtle;
+	-fx-border-radius: 12;
+	-fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.06), 8.0, 0.0, 0.0, 2.0);
+}
+
+/* the optional reference number next to a document type is not part of the error */
+.fieldInvalid .scanVBox .demoGraphicFieldLabel {
+	-fx-text-fill: -mx-text-secondary;
+}
+
+.fieldInvalid .scanVBox .text-field.demoGraphicTextField {
+	-fx-background-color: -mx-control-border, -mx-field;
+	-fx-background-insets: 0, 1;
+}
+
+/* --- Message dialog (Alert.fxml) ----------------------------------------- */
+.alertBox {
+	-fx-border-color: -mx-border;
+	-fx-border-radius: 12;
+	-fx-border-width: 1;
+}
+
+.alertHeader {
+	-fx-font-family: 'Noto Sans SemiBold';
+	-fx-font-size: 18px;
+	-fx-text-fill: -mx-text;
+}
+
+.alertContext {
+	-fx-font-size: 15px;
+	-fx-text-fill: -mx-text-secondary;
+	-fx-line-spacing: 2;
+}
+
+.alertCloseLink {
+	-fx-font-size: 14px;
+	-fx-text-fill: -mx-text-muted;
+	-fx-padding: 2 6 2 6;
+	-fx-underline: false;
+}
+
+.alertCloseLink:hover {
+	-fx-text-fill: -mx-text;
+}
+
+.alertOkButton {
+	-fx-min-width: 96px;
+}

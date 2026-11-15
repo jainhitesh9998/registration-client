@@ -93,6 +93,17 @@ MOSIP's mock SDK; everything above the device layer is the real client.
   the exception photo). The footer now names the field or the reason; the exception photo tile is flagged
   until captured.
 - **Update UIN** threw an NPE on load (`backBtn` referenced but missing in the FXML).
+- **Step validation reported one field at a time**, and the message vanished on the next field refresh (it
+  often never showed on Demographics). Continue now highlights every blocking field, lists them next to
+  Continue, scrolls to the first, and the list follows the operator's corrections until the step is complete.
+- **Empty document lists were unexplained.** The applicant-type script (`applicanttype.mvel`) needs date of
+  birth, gender and residence status; when one is empty it returns `KER-MSD-147` and no document types match,
+  so required proofs (e.g. Proof of Address) could never be completed. The field now says which details are
+  missing (`mosip.registration.applicanttype.input.fields`, default `dateOfBirth,gender,residenceStatus`).
+- **A picked document type was dropped on a refused Continue** (the step refresh rebuilt the list and kept
+  only scanned documents). The pick is kept; the field says whether the type or the scan is missing.
+- **Device settings**: re-filling the port range after Scan now looked like an edit (Apply shown, leave-page
+  warning armed).
 
 ## Deployment notes
 
@@ -174,6 +185,8 @@ from `mosip/mosip-data`. A dev-only harness, kept outside this repo, seeded that
 | ![](screenshots/21-lost-uin.png) Lost UIN | ![](screenshots/22-biometric-correction.png) Biometric correction |
 | ![](screenshots/23-settings.png) Settings | ![](screenshots/24-settings-scheduled-jobs.png) Scheduled jobs |
 | ![](screenshots/25-settings-global-config.png) Global config | ![](screenshots/26-settings-devices.png) Devices |
+| ![](screenshots/variations/validation-demographics.png) Continue with missing fields | ![](screenshots/variations/validation-documents-no-types.png) No document types until residence status is set |
+| ![](screenshots/variations/validation-documents-scan-missing.png) Type picked, scan missing | ![](screenshots/variations/alert-failed.png) Message dialog |
 | ![](screenshots/27-operator-onboarding.png) Operator onboarding | |
 
 ### Variations

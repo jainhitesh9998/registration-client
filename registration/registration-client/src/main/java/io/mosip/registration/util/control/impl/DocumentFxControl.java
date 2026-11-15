@@ -19,6 +19,7 @@ import io.mosip.registration.constants.RegistrationConstants;
 import io.mosip.registration.constants.RegistrationUIConstants;
 import io.mosip.registration.context.ApplicationContext;
 import io.mosip.registration.context.SessionContext;
+import io.mosip.registration.controller.BaseController;
 import io.mosip.registration.controller.ClientApplication;
 import io.mosip.registration.controller.FXUtils;
 import io.mosip.registration.controller.GenericController;
@@ -33,6 +34,8 @@ import io.mosip.registration.service.sync.MasterSyncService;
 import io.mosip.registration.util.control.FxControl;
 import io.mosip.registration.validator.RequiredFieldValidator;
 import javafx.event.ActionEvent;
+import javafx.geometry.VPos;
+import javafx.scene.layout.Region;
 import javafx.event.EventHandler;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -69,6 +72,19 @@ public class DocumentFxControl extends FxControl {
 
 	private String CLEAR_ID = "clear";
 
+	/**
+	 * Demographic fields the applicant-type script reads (core MVEL: dateOfBirth, gender, residenceStatus). When no
+	 * document types match the applicant, the ones still empty are named so the operator knows what to fill in.
+	 */
+	private static final String APPLICANT_TYPE_FIELDS_KEY = "mosip.registration.applicanttype.input.fields";
+	private static final String DEFAULT_APPLICANT_TYPE_FIELDS = "dateOfBirth,gender,residenceStatus";
+
+	/** Inline line under the type drop-down: why nothing can be picked, or what is still missing. */
+	private Label hintLabel;
+
+	/** The hint currently tells what is missing (after a refused Continue), so it should keep following the field. */
+	private boolean missingShown;
+
 	public DocumentFxControl() {
 		org.springframework.context.ApplicationContext applicationContext = ClientApplication.getApplicationContext();
 		auditFactory = applicationContext.getBean(AuditManagerService.class);
@@ -88,13 +104,17 @@ public class DocumentFxControl extends FxControl {
 		hBox.setSpacing(20);
 
 		// DROP-DOWN
-		hBox.getChildren().add(create(uiFieldDTO));
+		VBox comboVBox = create(uiFieldDTO);
+		hBox.getChildren().add(comboVBox);
+		Region comboTitle = (Region) comboVBox.getChildren().get(0);
+		Region comboInput = (Region) comboVBox.getChildren().get(1);
 
 		// REF-FIELD
 		hBox.getChildren().add(createDocRef(uiFieldDTO.getId()));
 
 		// CLEAR IMAGE
 		GridPane tickMarkGridPane = getImageGridPane(PREVIEW_ICON, RegistrationConstants.DOC_PREVIEW_ICON);
+		alignWithInput(tickMarkGridPane, comboTitle, comboInput);
 		tickMarkGridPane.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
 
 			scanDocument(true);
@@ -105,6 +125,7 @@ public class DocumentFxControl extends FxControl {
 
 		// CLEAR IMAGE
 		GridPane clearGridPane = getImageGridPane(CLEAR_ID, RegistrationConstants.CLOSE_IMAGE_PATH);
+		alignWithInput(clearGridPane, comboTitle, comboInput);
 		clearGridPane.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
 			ComboBox<DocumentCategoryDto> comboBox = (ComboBox<DocumentCategoryDto>) getField(
 					uiFieldDTO.getId());
@@ -114,17 +135,110 @@ public class DocumentFxControl extends FxControl {
 		hBox.getChildren().add(clearGridPane);
 
 		// SCAN-BUTTON
-		hBox.getChildren().add(createScanButton(uiFieldDTO));
+		GridPane scanGridPane = createScanButton(uiFieldDTO);
+		alignWithInput(scanGridPane, comboTitle, comboInput);
+		hBox.getChildren().add(scanGridPane);
 
-		this.node = hBox;
+		/** Hint line under the whole row: why the list is empty, or what is still missing after a refused Continue */
+		hintLabel = new Label();
+		hintLabel.setId(uiFieldDTO.getId() + "Hint");
+		hintLabel.getStyleClass().add("documentFieldHint");
+		hintLabel.setWrapText(true);
+		hintLabel.maxWidthProperty().bind(hBox.widthProperty());
+		hintLabel.setVisible(false);
+		collapseWhenHidden(hintLabel);
+
+		VBox fieldBox = new VBox(4, hBox, hintLabel);
+		fieldBox.setId(uiFieldDTO.getId() + "DocumentRow");
+		this.node = fieldBox;
 
 		setListener(getField(uiFieldDTO.getId() + RegistrationConstants.BUTTON));
 
 		changeNodeOrientation(hBox, getRegistrationDTo().getSelectedLanguagesByApplicant().get(0));
 
 		fillData(getDocumentCategories());
+		updateHint(false);
 
 		return this.control;
+	}
+
+	/**
+	 * Puts the column's content level with the drop-down (below its title) whatever the field's height, instead of
+	 * a percentage of the row that drifts when the title wraps or the hint line shows.
+	 */
+	private void alignWithInput(GridPane gridPane, Region title, Region input) {
+		gridPane.getRowConstraints().clear();
+		RowConstraints titleRow = new RowConstraints();
+		titleRow.minHeightProperty().bind(title.heightProperty().add(5));
+		titleRow.maxHeightProperty().bind(titleRow.minHeightProperty());
+		RowConstraints inputRow = new RowConstraints();
+		inputRow.minHeightProperty().bind(input.heightProperty());
+		inputRow.setValignment(VPos.CENTER);
+		gridPane.getRowConstraints().addAll(titleRow, inputRow);
+	}
+
+	private String message(String key, String fallback) {
+		ResourceBundle bundle = ApplicationContext.getBundle(ApplicationContext.applicationLanguage(), RegistrationConstants.MESSAGES);
+		return bundle != null && bundle.containsKey(key) ? bundle.getString(key) : fallback;
+	}
+
+	private String fieldLabel(UiFieldDTO field) {
+		if (field.getLabel() == null)
+			return field.getId();
+		return field.getLabel().getOrDefault(ApplicationContext.applicationLanguage(), field.getId());
+	}
+
+	/** Why no document type can be chosen (empty list for this applicant), or null when there are types to pick. */
+	private String getUnavailableReason() {
+		ComboBox<DocumentCategoryDto> comboBox = (ComboBox<DocumentCategoryDto>) getField(uiFieldDTO.getId());
+		if (comboBox == null || !comboBox.getItems().isEmpty()
+				|| !requiredFieldValidator.isRequiredField(uiFieldDTO, getRegistrationDTo()))
+			return null;
+		List<String> missing = new ArrayList<>();
+		String fields = (String) ApplicationContext.map().getOrDefault(APPLICANT_TYPE_FIELDS_KEY, DEFAULT_APPLICANT_TYPE_FIELDS);
+		for (String fieldId : fields.split(",")) {
+			FxControl input = getFxControl(fieldId.trim());
+			if (input != null && input.getUiSchemaDTO() != null && isFieldVisible(input.getUiSchemaDTO()) && input.isEmpty())
+				missing.add(fieldLabel(input.getUiSchemaDTO()));
+		}
+		if (!missing.isEmpty()) {
+			return message("DOCUMENT_TYPES_NEED_FIELDS",
+					"No document types are available for {0} yet. Fill in these details on an earlier step: {1}.")
+					.replace("{0}", fieldLabel(uiFieldDTO)).replace("{1}", String.join(", ", missing));
+		}
+		return message("DOCUMENT_TYPES_UNAVAILABLE",
+				"No document types are available for {0}. Check the details entered on the earlier steps.")
+				.replace("{0}", fieldLabel(uiFieldDTO));
+	}
+
+	/**
+	 * Shows the hint line: always when no type can be picked (so the empty drop-down explains itself), and after a
+	 * refused Continue when the field still needs a type or a scan.
+	 */
+	private void updateHint(boolean showMissing) {
+		if (hintLabel == null)
+			return;
+		String text = getUnavailableReason();
+		if (text == null && showMissing && getRegistrationDTo().getDocuments().get(uiFieldDTO.getId()) == null) {
+			ComboBox<DocumentCategoryDto> comboBox = (ComboBox<DocumentCategoryDto>) getField(uiFieldDTO.getId());
+			text = comboBox != null && comboBox.getValue() != null
+					? message("DOCUMENT_SCAN_MISSING", "Scan the document to continue.")
+					: message("DOCUMENT_TYPE_MISSING", "Select the document type, then scan the document.");
+		}
+		missingShown = showMissing && text != null;
+		hintLabel.setText(text == null ? RegistrationConstants.EMPTY : text);
+		hintLabel.setVisible(text != null);
+	}
+
+	@Override
+	public String getInvalidReason() {
+		String reason = getUnavailableReason();
+		if (reason != null)
+			return reason;
+		ComboBox<DocumentCategoryDto> comboBox = (ComboBox<DocumentCategoryDto>) getField(uiFieldDTO.getId());
+		if (comboBox != null && comboBox.getValue() != null)
+			return fieldLabel(uiFieldDTO) + ": " + message("DOCUMENT_SCAN_MISSING", "Scan the document to continue.");
+		return null;
 	}
 
 	private void clearCapturedDocuments() {
@@ -159,6 +273,7 @@ public class DocumentFxControl extends FxControl {
 
 		boolean isVisible = getData() != null ? true : false;
 		imageView.setPreserveRatio(true);
+		BaseController.tintIcon(imageView, BaseController.ICON_TINT);
 		imageVBox.setVisible(isVisible);
 
 		imageVBox.getChildren().add(imageView);
@@ -181,8 +296,7 @@ public class DocumentFxControl extends FxControl {
 				.getString(RegistrationConstants.SCAN_BUTTON));
 		scanButton.setId(uiFieldDTO.getId() + RegistrationConstants.BUTTON);
 		scanButton.getStyleClass().add(RegistrationConstants.DOCUMENT_CONTENT_BUTTON);
-		scanButton.setGraphic(new ImageView(
-				new Image(this.getClass().getResourceAsStream(RegistrationConstants.SCAN), 12, 12, true, true)));
+		scanButton.setGraphic(scanIcon(RegistrationConstants.SCAN));
 
 		GridPane scanButtonGridPane = new GridPane();
 		RowConstraints rowConstraint1 = new RowConstraints();
@@ -196,11 +310,22 @@ public class DocumentFxControl extends FxControl {
 		return scanButtonGridPane;
 	}
 
+	/** Scan button glyph in the theme colour (the legacy PNGs are pink); the hover variant stays as shipped. */
+	private ImageView scanIcon(String path) {
+		ImageView icon = new ImageView(new Image(this.getClass().getResourceAsStream(path), 12, 12, true, true));
+		if (RegistrationConstants.SCAN.equals(path))
+			BaseController.tintIcon(icon, BaseController.ICON_TINT);
+		return icon;
+	}
+
 	private void scanDocument(boolean isPreviewOnly) {
 
 		if(!isValid()) {
-			documentScanController.generateAlert(RegistrationConstants.ERROR, RegistrationUIConstants.getMessageLanguageSpecific(RegistrationUIConstants.PLEASE_SELECT)
-					+ RegistrationConstants.SPACE + uiFieldDTO.getSubType() + " " + RegistrationUIConstants.getMessageLanguageSpecific(RegistrationUIConstants.DOCUMENT));
+			// name the field as the operator sees it (not the category code such as "POA")
+			String reason = getUnavailableReason();
+			documentScanController.generateAlert(RegistrationConstants.ERROR, reason != null ? reason
+					: message("DOCUMENT_TYPE_MISSING_FOR", "Select the {0} document type before scanning.")
+							.replace("{0}", fieldLabel(uiFieldDTO)));
 			return;
 		}
 
@@ -229,7 +354,7 @@ public class DocumentFxControl extends FxControl {
 
 		/** Title label */
 		Label fieldTitle = getLabel(id + RegistrationConstants.DOC_TEXT_FIELD + RegistrationConstants.LABEL, titleText,
-				RegistrationConstants.DEMOGRAPHIC_FIELD_LABEL, false, prefWidth);
+				RegistrationConstants.DEMOGRAPHIC_FIELD_LABEL, true, prefWidth);
 
 		simpleTypeVBox.getChildren().add(fieldTitle);
 
@@ -238,14 +363,6 @@ public class DocumentFxControl extends FxControl {
 				RegistrationConstants.DEMOGRAPHIC_TEXTFIELD, prefWidth, false);
 
 		textField.textProperty().addListener((observable, oldValue, newValue) -> {
-			Label label = (Label) getField(
-					uiFieldDTO.getId() + RegistrationConstants.DOC_TEXT_FIELD + RegistrationConstants.LABEL);
-			if (textField.getText().isEmpty()) {
-				label.setVisible(false);
-			} else {
-				label.setVisible(true);
-			}
-
 			if(newValue != null &&
 					getRegistrationDTo().getDocuments().containsKey(uiFieldDTO.getId())) {
 				getRegistrationDTo().getDocuments().get(uiFieldDTO.getId()).setRefNumber(newValue);
@@ -275,13 +392,15 @@ public class DocumentFxControl extends FxControl {
 
 		/** Title label */
 		Label fieldTitle = getLabel(fieldName + RegistrationConstants.LABEL, titleText,
-				RegistrationConstants.DEMOGRAPHIC_FIELD_LABEL, false, prefWidth);
+				RegistrationConstants.DEMOGRAPHIC_FIELD_LABEL, true, prefWidth);
 		simpleTypeVBox.getChildren().add(fieldTitle);
 
 		/** comboBox Field */
-		ComboBox<DocumentCategoryDto> comboBox = getComboBox(fieldName, titleText,
+		ComboBox<DocumentCategoryDto> comboBox = getComboBox(fieldName,
+				message("SELECT_DOCUMENT_TYPE", "Select document type"),
 				RegistrationConstants.DEMOGRAPHIC_TEXTFIELD, prefWidth, false);
 		simpleTypeVBox.getChildren().add(comboBox);
+
 
 		comboBox.getSelectionModel().selectedItemProperty().addListener((options, oldValue, newValue) -> {
 			if (comboBox.getSelectionModel().getSelectedItem() != null) {
@@ -305,6 +424,7 @@ public class DocumentFxControl extends FxControl {
 				Label messageLabel = (Label) getField(uiFieldDTO.getId() + RegistrationConstants.MESSAGE);
 				messageLabel.setText(String.join(RegistrationConstants.SLASH, toolTipTextList));
 				fieldTitle.setVisible(true);
+				updateHint(missingShown);
 			} else {
 				Label messageLabel = (Label) getField(uiFieldDTO.getId() + RegistrationConstants.MESSAGE);
 				messageLabel.setText(RegistrationConstants.EMPTY);
@@ -405,7 +525,10 @@ public class DocumentFxControl extends FxControl {
 				label.getStyleClass().clear();
 				label.getStyleClass().add(RegistrationConstants.DEMOGRAPHIC_FIELD_LABEL);
 			}
+			updateHint(false);
 			genericController.getNotification().setText(RegistrationConstants.EMPTY);
+			// the step error line, if shown, follows the capture (drops this field, or clears when nothing is left)
+			genericController.revalidateCurrentStep();
 		} catch (IOException exception) {
 			LOGGER.error("Unable to parse the buffered images to byte array ", exception);
 			getField(uiFieldDTO.getId() + PREVIEW_ICON).setVisible(false);
@@ -469,13 +592,7 @@ public class DocumentFxControl extends FxControl {
 			}
 		});
 		scanButton.hoverProperty().addListener((ov, oldValue, newValue) -> {
-			if (newValue) {
-				scanButton.setGraphic(new ImageView(new Image(
-						this.getClass().getResourceAsStream(RegistrationConstants.SCAN_FOCUSED), 12, 12, true, true)));
-			} else {
-				scanButton.setGraphic(new ImageView(new Image(
-						this.getClass().getResourceAsStream(RegistrationConstants.SCAN), 12, 12, true, true)));
-			}
+			scanButton.setGraphic(scanIcon(newValue ? RegistrationConstants.SCAN_FOCUSED : RegistrationConstants.SCAN));
 		});
 	}
 
@@ -534,12 +651,12 @@ public class DocumentFxControl extends FxControl {
 		if (isRequired && getRegistrationDTo().getDocuments().get(this.uiFieldDTO.getId()) == null) {
 			
 			Label label = (Label) getField(uiFieldDTO.getId() + RegistrationConstants.LABEL);
-			label.getStyleClass().clear();
-			label.getStyleClass().add(RegistrationConstants.DemoGraphicFieldMessageLabel);
 			label.setVisible(true);
+			updateHint(true);
 			return false;
 		}
 
+		updateHint(false);
 		return true;
 	}
 
@@ -581,6 +698,8 @@ public class DocumentFxControl extends FxControl {
 		ComboBox<DocumentCategoryDto> comboBox = (ComboBox<DocumentCategoryDto>) getField(uiFieldDTO.getId());
 		List<DocumentCategoryDto> list = getDocumentCategories();
 		if(list != null) {
+			// a type picked but not scanned yet must survive the refresh (a refused Continue refreshes the step)
+			String pickedCode = comboBox.getValue() != null ? comboBox.getValue().getCode() : null;
 			comboBox.getItems().clear();
 			comboBox.getItems().addAll(list);
 
@@ -588,6 +707,8 @@ public class DocumentFxControl extends FxControl {
 					.filter( d -> getRegistrationDTo().getDocuments().containsKey(uiFieldDTO.getId())
 							&& d.getCode().equals(getRegistrationDTo().getDocuments().get(uiFieldDTO.getId()).getType()))
 							.findFirst();
+			if(savedValue.isEmpty() && pickedCode != null)
+				savedValue = list.stream().filter(d -> pickedCode.equals(d.getCode())).findFirst();
 
 			if(savedValue.isPresent())
 				comboBox.getSelectionModel().select(savedValue.get());
@@ -598,6 +719,7 @@ public class DocumentFxControl extends FxControl {
 			getField(uiFieldDTO.getId() + PREVIEW_ICON).setVisible(true);
 			getField(uiFieldDTO.getId() + CLEAR_ID).setVisible(true);
 		}
+		updateHint(missingShown);
 	}
 
 	private List<DocumentCategoryDto> getDocumentCategories() {

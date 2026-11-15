@@ -29,6 +29,10 @@ import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.Node;
+import javafx.geometry.HPos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
@@ -111,6 +115,7 @@ public class ScheduledJobsSettingsController extends BaseController implements S
 			SessionContext.map().put(RegistrationConstants.ISPAGE_NAVIGATION_ALERT_REQ,
 					RegistrationConstants.ENABLE);
 			
+			offlineUntaggedJobs.clear();
 			if (jobConfigurationService.getOfflineJobs() != null && !jobConfigurationService.getOfflineJobs().isEmpty()) {
 				offlineUntaggedJobs.addAll(jobConfigurationService.getOfflineJobs());
 			}
@@ -132,103 +137,63 @@ public class ScheduledJobsSettingsController extends BaseController implements S
 		}
 	}
 
+	/**
+	 * One row per job: name (with a running indicator), next and last run, the cron expression (editable with Save
+	 * for permitted jobs) and a Run now button (hidden for offline / untagged jobs, as before).
+	 */
 	private void addContentToGridPane(GridPane gridPane, List<SyncJobDef> syncJobs) throws RegBaseCheckedException {
 		List<String> permittedJobs = localConfigService.getPermittedJobs(RegistrationConstants.PERMITTED_JOB_TYPE);
+		ResourceBundle labels = applicationContext.getApplicationLanguageLabelBundle();
 		int rowIndex = 0;
-		int columnIndex = 0;
+		// column header: the cron caption once, above the cron fields
+		GridPane headerRow = createJobRowGrid();
+		headerRow.getStyleClass().add("jobListHeader");
+		Label cronHeader = new Label(labels.getString(RegistrationConstants.CRON_EXPRESSION_LABEL).replace(":", "").trim());
+		cronHeader.getStyleClass().add(RegistrationConstants.SYNC_JOB_LABEL_STYLE);
+		headerRow.add(new Label(), 0, 0);
+		headerRow.add(cronHeader, 1, 0);
+		changeNodeOrientation(headerRow);
+		gridPane.add(headerRow, 0, rowIndex++);
 		for (SyncJobDef syncJob : syncJobs) {
 			SyncControl syncControl = jobConfigurationService.getSyncControlOfJob(syncJob.getId());
 			String localSyncFrequency = localConfigService.getValue(syncJob.getId());
 
-			GridPane mainGridPane = new GridPane();
+			GridPane mainGridPane = createJobRowGrid();
 			mainGridPane.setId(syncJob.getName());
-			mainGridPane.getStyleClass().add(RegistrationConstants.SYNC_JOB_STYLE);
+			mainGridPane.getStyleClass().addAll(RegistrationConstants.SYNC_JOB_STYLE, "jobRow");
 
-			RowConstraints rowConstraint = new RowConstraints();
-			rowConstraint.setPercentHeight(100);
-			mainGridPane.getRowConstraints().add(rowConstraint);
-
-			ColumnConstraints columnConstraint = new ColumnConstraints();
-			columnConstraint.setPercentWidth(100);
-			mainGridPane.getColumnConstraints().addAll(columnConstraint);
-
-			GridPane subGridPane = new GridPane();
-
-			subGridPane.getRowConstraints().add(rowConstraint);
-
-			ColumnConstraints columnConstraint1 = new ColumnConstraints();
-			columnConstraint1.setPercentWidth(5);
-			ColumnConstraints columnConstraint2 = new ColumnConstraints();
-			columnConstraint2.setPercentWidth(75);
-			ColumnConstraints columnConstraint3 = new ColumnConstraints();
-			columnConstraint3.setPercentWidth(20);
-			subGridPane.getColumnConstraints().addAll(columnConstraint1, columnConstraint2, columnConstraint3);
-
-			VBox imageVbox = new VBox();
-			imageVbox.setAlignment(Pos.CENTER);
-
-			ImageView imageView = new ImageView(getImage(RegistrationConstants.SYNC_IMG, true));
-			imageView.setFitWidth(45);
-			imageView.setFitHeight(45);
-			
-			Tooltip tooltip = new Tooltip(applicationContext.getApplicationLanguageLabelBundle()
-					.getString(RegistrationConstants.RUN_NOW_LABEL));
-			Tooltip.install(imageVbox, tooltip);
-
-			imageVbox.getChildren().add(imageView);
-			
-			if (offlineUntaggedJobs.contains(syncJob.getId())) {
-				imageVbox.setVisible(false);
-			}
-
-			subGridPane.add(imageVbox, 2, 0);
-
-			VBox jobVbox = new VBox();
-			jobVbox.setAlignment(Pos.CENTER_LEFT);
-			
-			HBox labelHBox = new HBox();
-			labelHBox.setSpacing(5);
-			
+			// name + running indicator
 			Label jobNameLabel = new Label(syncJob.getName());
-			jobNameLabel.getStyleClass().add(RegistrationConstants.OPERATIONAL_TITLE);
+			jobNameLabel.getStyleClass().addAll(RegistrationConstants.OPERATIONAL_TITLE, "jobName");
 			jobNameLabel.setWrapText(true);
-			
 			ImageView runningImage = new ImageView();
-			runningImage.setFitWidth(25);
-			runningImage.setFitHeight(25);
+			runningImage.setFitWidth(18);
+			runningImage.setFitHeight(18);
+			HBox labelHBox = new HBox(8, jobNameLabel, runningImage);
+			labelHBox.setAlignment(Pos.CENTER_LEFT);
 
-			labelHBox.getChildren().addAll(jobNameLabel, runningImage);
-			
 			String nextSyncTime = RegistrationConstants.HYPHEN;
 			if (syncJob.getSyncFreq() != null) {
 				nextSyncTime = getLocalZoneTime(jobConfigurationService.getNextRestartTime(
 						localSyncFrequency != null && !localSyncFrequency.isBlank() ? localSyncFrequency
 								: syncJob.getSyncFreq()));
 			}
-			Label nextRunLabel = new Label(applicationContext.getApplicationLanguageLabelBundle()
-					.getString(RegistrationConstants.NEXT_RUN_LABEL) + nextSyncTime);
-			nextRunLabel.getStyleClass().add(RegistrationConstants.OPERATIONAL_DETAILS);
-			nextRunLabel.setWrapText(true);
+			Label nextRunLabel = new Label(labels.getString(RegistrationConstants.NEXT_RUN_LABEL) + nextSyncTime);
+			nextRunLabel.getStyleClass().addAll(RegistrationConstants.OPERATIONAL_DETAILS, "jobMeta");
 
 			String lastSyncTime = RegistrationConstants.HYPHEN;
 			if (syncControl != null && syncControl.getLastSyncDtimes() != null) {
 				lastSyncTime = getLocalZoneTime(syncControl.getLastSyncDtimes().toString());
 			}
-			Label lastRunLabel = new Label(applicationContext.getApplicationLanguageLabelBundle()
-					.getString(RegistrationConstants.LAST_RUN_LABEL) + lastSyncTime);
-			lastRunLabel.getStyleClass().add(RegistrationConstants.OPERATIONAL_DETAILS);
-			lastRunLabel.setWrapText(true);
+			Label lastRunLabel = new Label(labels.getString(RegistrationConstants.LAST_RUN_LABEL) + lastSyncTime);
+			lastRunLabel.getStyleClass().addAll(RegistrationConstants.OPERATIONAL_DETAILS, "jobMeta");
 
-			imageVbox.setOnMouseClicked(event -> {
-				executeJob(syncJob, imageVbox, runningImage);
-			});
-			
-			HBox hBox = new HBox();
-			hBox.setSpacing(5);
-			Label cronLabel = new Label(applicationContext.getApplicationLanguageLabelBundle()
-					.getString(RegistrationConstants.CRON_EXPRESSION_LABEL));
-			cronLabel.getStyleClass().add(RegistrationConstants.SYNC_JOB_LABEL_STYLE);
-			hBox.setAlignment(Pos.CENTER_LEFT);
+			FlowPane metaPane = new FlowPane(20, 2, nextRunLabel, lastRunLabel);
+			VBox jobVbox = new VBox(4, labelHBox, metaPane);
+			jobVbox.setAlignment(Pos.CENTER_LEFT);
+			mainGridPane.add(jobVbox, 0, 0);
+
+			// cron expression (+ Save for permitted jobs)
 			TextField cronTextField = new TextField();
 			String cronExp = localConfigService.getValue(syncJob.getId());
 			if (cronExp != null && !cronExp.isBlank()) {
@@ -237,9 +202,9 @@ public class ScheduledJobsSettingsController extends BaseController implements S
 				cronTextField.setText(syncJob.getSyncFreq());
 			}
 			cronTextField.getStyleClass().add(RegistrationConstants.SYNC_JOB_TEXTFIELD_STYLE);
-			Button submit = new Button(applicationContext.getApplicationLanguageLabelBundle()
-					.getString(RegistrationConstants.SUBMIT_LABEL));
+			Button submit = new Button(labels.getString(RegistrationConstants.SUBMIT_LABEL));
 			submit.getStyleClass().add(RegistrationConstants.SYNC_JOB_BUTTON_STYLE);
+			submit.managedProperty().bind(submit.visibleProperty());
 			submit.setOnAction(event -> {
 				modifyCronExpression(syncJob, cronTextField.getText());
 			});
@@ -258,25 +223,34 @@ public class ScheduledJobsSettingsController extends BaseController implements S
 			if (!permittedJobs.contains(syncJob.getId())) {
 				submit.setVisible(false);
 				cronTextField.setEditable(false);
+				cronTextField.getStyleClass().add("readOnly");
 			}
 
-			hBox.getChildren().addAll(cronLabel, cronTextField, submit);
+			HBox cronInput = new HBox(8, cronTextField, submit);
+			cronInput.setAlignment(Pos.CENTER_LEFT);
+			mainGridPane.add(cronInput, 1, 0);
 
-			jobVbox.getChildren().addAll(labelHBox, nextRunLabel, lastRunLabel, hBox);
-
-			subGridPane.add(jobVbox, 1, 0);
-
-			mainGridPane.add(subGridPane, 0, 0);
+			// run now
+			Button runNow = new Button(labels.getString(RegistrationConstants.RUN_NOW_LABEL));
+			runNow.getStyleClass().addAll("backButton", "jobRunButton");
+			ImageView syncIcon = new ImageView(getImage(RegistrationConstants.SYNC_IMG, true));
+			syncIcon.setFitWidth(16);
+			syncIcon.setFitHeight(16);
+			tintIcon(syncIcon, ICON_TINT);
+			runNow.setGraphic(syncIcon);
+			if (offlineUntaggedJobs.contains(syncJob.getId())) {
+				runNow.setVisible(false);
+			}
+			runNow.setOnAction(event -> executeJob(syncJob, runNow, runningImage));
+			mainGridPane.add(runNow, 2, 0);
 
 			changeNodeOrientation(mainGridPane);
 
-			gridPane.add(mainGridPane, columnIndex, rowIndex);
-			rowIndex = (columnIndex == 2) ? (rowIndex + 1) : rowIndex;
-			columnIndex = (columnIndex == 2) ? 0 : (columnIndex + 1);
+			gridPane.add(mainGridPane, 0, rowIndex++);
 		}
 	}
 
-	private void executeJob(SyncJobDef syncJob, VBox imageVbox, ImageView runningImage) {
+	private void executeJob(SyncJobDef syncJob, Node imageVbox, ImageView runningImage) {
 		ResourceBundle resourceBundle = ApplicationContext.getBundle(ApplicationContext.applicationLanguage(),
 				RegistrationConstants.MESSAGES);
 		
@@ -405,36 +379,27 @@ public class ScheduledJobsSettingsController extends BaseController implements S
 		return true;
 	}
 
+	/** Same columns for the header and every job row: name (grows) | cron | run now. */
+	private GridPane createJobRowGrid() {
+		GridPane row = new GridPane();
+		row.setHgap(24);
+		ColumnConstraints nameColumn = new ColumnConstraints();
+		nameColumn.setHgrow(Priority.ALWAYS);
+		nameColumn.setMinWidth(220);
+		ColumnConstraints cronColumn = new ColumnConstraints(290);
+		ColumnConstraints runColumn = new ColumnConstraints(130);
+		runColumn.setHalignment(HPos.RIGHT);
+		row.getColumnConstraints().addAll(nameColumn, cronColumn, runColumn);
+		return row;
+	}
+
 	private GridPane createGridPane(int size) {
 		GridPane gridPane = new GridPane();
-		gridPane.setPrefHeight(700);
-		gridPane.setPrefWidth(1200);
-		gridPane.setAlignment(Pos.TOP_CENTER);
-		gridPane.setHgap(25);
-		gridPane.setVgap(25);
-
-		if (size <= 3) {
-			RowConstraints rowConstraint = new RowConstraints();
-			rowConstraint.setPercentHeight(30);
-			gridPane.getRowConstraints().add(rowConstraint);
-		} else {
-			int ceilOfSize = (size % 3 == 0) ? size : (size + (3 - size % 3));
-			for (int index = 1; index <= ceilOfSize / 3; index++) {
-				RowConstraints rowConstraint = new RowConstraints();
-				rowConstraint.setPercentHeight(30);
-				gridPane.getRowConstraints().add(rowConstraint);
-			}
-		}
-
-		ColumnConstraints columnConstraint1 = new ColumnConstraints();
-		columnConstraint1.setPercentWidth(33);
-		ColumnConstraints columnConstraint2 = new ColumnConstraints();
-		columnConstraint2.setPercentWidth(34);
-		ColumnConstraints columnConstraint3 = new ColumnConstraints();
-		columnConstraint3.setPercentWidth(33);
-
-		gridPane.getColumnConstraints().addAll(columnConstraint1, columnConstraint2, columnConstraint3);
-
+		gridPane.getStyleClass().add("jobList");
+		ColumnConstraints columnConstraint = new ColumnConstraints();
+		columnConstraint.setHgrow(Priority.ALWAYS);
+		columnConstraint.setFillWidth(true);
+		gridPane.getColumnConstraints().add(columnConstraint);
 		return gridPane;
 	}
 

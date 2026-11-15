@@ -32,6 +32,9 @@ import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.geometry.NodeOrientation;
 import javafx.geometry.Pos;
+import java.util.ResourceBundle;
+import javafx.scene.layout.Priority;
+import javafx.geometry.VPos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -194,13 +197,18 @@ public class DeviceSettingsController extends BaseController implements Settings
 			ApplicationContext.setGlobalConfigValueOf(RegistrationConstants.MDM_END_PORT_RANGE, toPort.getText());
 			SessionContext.map().put(RegistrationConstants.ISPAGE_NAVIGATION_ALERT_REQ,
 					RegistrationConstants.ENABLE);
+			submit.setVisible(false);
 			generateAlert(RegistrationConstants.ALERT_INFORMATION,
 					RegistrationUIConstants.getMessageLanguageSpecific("PORT_RANGE_MODIFIED_SUCCESSFULLY"));
 		} else {
 			generateAlert(RegistrationConstants.ERROR,
 					RegistrationUIConstants.getMessageLanguageSpecific("INVALID_PORT_RANGE"));
+			fillingPorts = true;
 			fromPort.setText((String) ApplicationContext.map().get(RegistrationConstants.MDM_START_PORT_RANGE));
 			toPort.setText((String) ApplicationContext.map().get(RegistrationConstants.MDM_END_PORT_RANGE));
+			fillingPorts = false;
+			submit.setVisible(false);
+			SessionContext.map().put(RegistrationConstants.ISPAGE_NAVIGATION_ALERT_REQ, RegistrationConstants.ENABLE);
 		}
 	}
 
@@ -249,6 +257,17 @@ public class DeviceSettingsController extends BaseController implements Settings
 		});
 	}
 
+	private static final String PORT_LISTENER_KEY = "portEditListener";
+
+	private boolean fillingPorts;
+
+	private void onPortEdited() {
+		if (fillingPorts)
+			return;
+		SessionContext.map().put(RegistrationConstants.ISPAGE_NAVIGATION_ALERT_REQ, RegistrationConstants.DISABLE);
+		submit.setVisible(true);
+	}
+
 	private boolean validatePort(String text) {
 		return text.matches(RegistrationConstants.PORT_RANGE_REGEX);
 	}
@@ -256,18 +275,17 @@ public class DeviceSettingsController extends BaseController implements Settings
 	private void setContent() {
 		try {
 			int columnsCount = 0;
+			// listeners are attached once per page load; re-filling the ports after a scan must not look like an edit
+			if (fromPort.getProperties().get(PORT_LISTENER_KEY) == null) {
+				fromPort.textProperty().addListener((observable, oldValue, newValue) -> onPortEdited());
+				toPort.textProperty().addListener((observable, oldValue, newValue) -> onPortEdited());
+				fromPort.getProperties().put(PORT_LISTENER_KEY, Boolean.TRUE);
+			}
+			fillingPorts = true;
 			fromPort.setText((String) ApplicationContext.map().get(RegistrationConstants.MDM_START_PORT_RANGE));
 			toPort.setText((String) ApplicationContext.map().get(RegistrationConstants.MDM_END_PORT_RANGE));
-			fromPort.textProperty().addListener((observable, oldValue, newValue) -> {
-				SessionContext.map().put(RegistrationConstants.ISPAGE_NAVIGATION_ALERT_REQ,
-						RegistrationConstants.DISABLE);
-				submit.setVisible(true);
-			});
-			toPort.textProperty().addListener((observable, oldValue, newValue) -> {
-				SessionContext.map().put(RegistrationConstants.ISPAGE_NAVIGATION_ALERT_REQ,
-						RegistrationConstants.DISABLE);
-				submit.setVisible(true);
-			});
+			fillingPorts = false;
+			submit.setVisible(false);
 			Map<String, List<MdmBioDevice>> biometricDevices = MosipDeviceSpecificationFactory.getAvailableDeviceInfo();
 			columnsCount = biometricDevices.size();
 			List<DocScanDevice> scannerDevices = docScannerFacade.getConnectedDevices();
@@ -293,24 +311,13 @@ public class DeviceSettingsController extends BaseController implements Settings
 		}
 	}
 
+	/** Two columns of device cards; rows take the height of their cards. */
 	private GridPane createGridPane(int size) {
 		GridPane gridPane = new GridPane();
-		gridPane.setAlignment(Pos.TOP_CENTER);
-		gridPane.setHgap(35);
-		gridPane.setVgap(35);
-
-		if (size <= 2) {
-			RowConstraints rowConstraint = new RowConstraints();
-			rowConstraint.setPercentHeight(25);
-			gridPane.getRowConstraints().add(rowConstraint);
-		} else {
-			int ceilOfSize = (size % 2 == 0) ? size : (size + (2 - size % 2));
-			for (int index = 1; index <= ceilOfSize / 2; index++) {
-				RowConstraints rowConstraint = new RowConstraints();
-				rowConstraint.setPercentHeight(25);
-				gridPane.getRowConstraints().add(rowConstraint);
-			}
-		}
+		gridPane.setAlignment(Pos.TOP_LEFT);
+		gridPane.setHgap(16);
+		gridPane.setVgap(16);
+		gridPane.getStyleClass().add("deviceGrid");
 
 		ColumnConstraints columnConstraint1 = new ColumnConstraints();
 		columnConstraint1.setPercentWidth(50);
@@ -346,44 +353,34 @@ public class DeviceSettingsController extends BaseController implements Settings
 		}
 	}
 
+	/** A device card: icon tile, the device type as title, then the device details (or a picker when several). */
 	private GridPane createDevicePane(String type, String key, List<MdmBioDevice> bioDevices,
 			List<DocScanDevice> scannerDevices) throws RegBaseCheckedException {
 		GridPane mainGridPane = new GridPane();
-		mainGridPane.getStyleClass().add(RegistrationConstants.SYNC_JOB_STYLE);
+		mainGridPane.getStyleClass().addAll("contentCard", "deviceCard");
+		mainGridPane.setHgap(16);
 
-		RowConstraints rowConstraint = new RowConstraints();
-		rowConstraint.setPercentHeight(100);
-		mainGridPane.getRowConstraints().add(rowConstraint);
+		ColumnConstraints iconColumn = new ColumnConstraints(56);
+		ColumnConstraints detailsColumn = new ColumnConstraints();
+		detailsColumn.setHgrow(Priority.ALWAYS);
+		mainGridPane.getColumnConstraints().addAll(iconColumn, detailsColumn);
 
-		ColumnConstraints columnConstraint = new ColumnConstraints();
-		columnConstraint.setPercentWidth(100);
-		mainGridPane.getColumnConstraints().addAll(columnConstraint);
-
-		GridPane subGridPane = new GridPane();
-
-		subGridPane.getRowConstraints().add(rowConstraint);
-
-		ColumnConstraints columnConstraint1 = new ColumnConstraints();
-		columnConstraint1.setPercentWidth(20);
-		ColumnConstraints columnConstraint2 = new ColumnConstraints();
-		columnConstraint2.setPercentWidth(75);
-		ColumnConstraints columnConstraint3 = new ColumnConstraints();
-		columnConstraint3.setPercentWidth(5);
-		subGridPane.getColumnConstraints().addAll(columnConstraint1, columnConstraint2, columnConstraint3);
-
-		VBox imageVbox = new VBox();
-		imageVbox.setAlignment(Pos.CENTER);
-
+		StackPane imageVbox = new StackPane();
+		imageVbox.getStyleClass().addAll("rowIcon", "deviceIcon");
 		ImageView imageView = new ImageView(getImage(getImageByDeviceType(key), true));
-		imageView.setFitWidth(75);
-		imageView.setFitHeight(75);
-
+		imageView.setFitWidth(32);
+		imageView.setFitHeight(32);
+		imageView.setPreserveRatio(true);
+		tintIcon(imageView, ICON_TINT);
 		imageVbox.getChildren().add(imageView);
+		GridPane.setValignment(imageVbox, VPos.TOP);
+		mainGridPane.add(imageVbox, 0, 0);
 
-		subGridPane.add(imageVbox, 0, 0);
-
-		VBox deviceDetailsVbox = new VBox();
+		VBox deviceDetailsVbox = new VBox(6);
 		deviceDetailsVbox.setAlignment(Pos.CENTER_LEFT);
+		Label title = new Label(getDeviceTitle(type, key));
+		title.getStyleClass().addAll("rowTitle", "deviceCardTitle");
+		deviceDetailsVbox.getChildren().add(title);
 
 		if (type.equalsIgnoreCase("biometricDevice")) {
 			addDeviceDetails(deviceDetailsVbox, key, bioDevices);
@@ -391,11 +388,24 @@ public class DeviceSettingsController extends BaseController implements Settings
 			addScannerDetails(deviceDetailsVbox, scannerDevices);
 		}
 
-		subGridPane.add(deviceDetailsVbox, 1, 0);
-
-		mainGridPane.add(subGridPane, 0, 0);
+		mainGridPane.add(deviceDetailsVbox, 1, 0);
 
 		return mainGridPane;
+	}
+
+	/** "finger_slap" -> "Finger (Slap)"; the scanner card uses its label. */
+	private String getDeviceTitle(String type, String key) {
+		if (!type.equalsIgnoreCase("biometricDevice")) {
+			ResourceBundle labels = applicationContext.getApplicationLanguageLabelBundle();
+			return labels.containsKey("documentScanner") ? labels.getString("documentScanner") : key;
+		}
+		String[] parts = key.split("_", 2);
+		String name = capitalize(parts[0]);
+		return parts.length > 1 && !parts[1].isBlank() ? name + " (" + capitalize(parts[1]) + ")" : name;
+	}
+
+	private String capitalize(String text) {
+		return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
 	}
 
 	private void addDeviceDetails(VBox deviceDetailsVbox, String key, List<MdmBioDevice> devices) {
