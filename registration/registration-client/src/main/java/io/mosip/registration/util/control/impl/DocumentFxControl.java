@@ -254,6 +254,7 @@ public class DocumentFxControl extends FxControl {
 				AuditReferenceIdTypes.USER_ID.getReferenceTypeId());
 		
 		getRegistrationDTo().removeDocument(this.uiFieldDTO.getId());
+		notifyDataChanged();
 		
 		TextField textField = (TextField) getField(
 				uiFieldDTO.getId() + RegistrationConstants.DOC_TEXT_FIELD);
@@ -366,6 +367,7 @@ public class DocumentFxControl extends FxControl {
 			if(newValue != null &&
 					getRegistrationDTo().getDocuments().containsKey(uiFieldDTO.getId())) {
 				getRegistrationDTo().getDocuments().get(uiFieldDTO.getId()).setRefNumber(newValue);
+				notifyDataChanged();
 			}
 		});
 
@@ -529,6 +531,7 @@ public class DocumentFxControl extends FxControl {
 			genericController.getNotification().setText(RegistrationConstants.EMPTY);
 			// the step error line, if shown, follows the capture (drops this field, or clears when nothing is left)
 			genericController.revalidateCurrentStep();
+			notifyDataChanged();
 		} catch (IOException exception) {
 			LOGGER.error("Unable to parse the buffered images to byte array ", exception);
 			getField(uiFieldDTO.getId() + PREVIEW_ICON).setVisible(false);

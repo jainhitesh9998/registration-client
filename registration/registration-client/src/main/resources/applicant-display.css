@@ -1,0 +1,410 @@
+/* ==========================================================================
+   Applicant display (second screen). Loaded after the client theme, so the
+   theme tokens (-mx-*) apply here too. Sized for a 1280-1920px wide screen
+   read from a little further away than the operator's: larger type, calm
+   colours, no controls.
+   ========================================================================== */
+
+.applicantDisplay {
+	-fx-background-color: -mx-canvas;
+	-fx-font-family: "Noto Sans";
+}
+
+.applicantDisplay .label {
+	-fx-text-fill: -mx-text;
+}
+
+.applicantDisplay .adSecondaryLanguage {
+	-fx-text-fill: -mx-text-muted;
+}
+
+/* ---- header ------------------------------------------------------------ */
+
+.adHeader {
+	-fx-background-color: -mx-surface;
+	-fx-border-color: transparent transparent -mx-border-subtle transparent;
+	-fx-border-width: 0 0 1 0;
+	-fx-padding: 16 32 16 32;
+}
+
+.applicantDisplay .adProcessTitle {
+	-fx-font-size: 22px;
+	-fx-font-family: "Noto Sans SemiBold";
+}
+
+.applicantDisplay .adProcessTitleSecondary {
+	-fx-font-size: 15px;
+}
+
+.adStepProgress {
+	-fx-background-color: -mx-surface-muted;
+	-fx-background-radius: 999;
+	-fx-padding: 6 16 6 16;
+}
+
+.applicantDisplay .adStepProgressText {
+	-fx-font-size: 17px;
+	-fx-text-fill: -mx-text-secondary;
+}
+
+/* ---- step rail (mirrors the operator's step list) ---------------------- */
+
+.adStepRail {
+	-fx-background-color: -mx-surface;
+	-fx-border-color: transparent -mx-border-subtle transparent transparent;
+	-fx-border-width: 0 1 0 0;
+	-fx-padding: 24 16 24 16;
+	-fx-pref-width: 280px;
+	-fx-min-width: 240px;
+}
+
+.adStep {
+	-fx-padding: 10 12 10 12;
+	-fx-background-radius: 10;
+}
+
+.adStepBadge {
+	-fx-min-width: 32px;
+	-fx-min-height: 32px;
+	-fx-pref-width: 32px;
+	-fx-pref-height: 32px;
+	-fx-alignment: center;
+	-fx-background-radius: 999;
+	-fx-border-radius: 999;
+	-fx-font-size: 15px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-background-color: -mx-surface;
+	-fx-border-color: -mx-border;
+	-fx-border-width: 1.5;
+}
+
+.applicantDisplay .adStepTitle {
+	-fx-font-size: 17px;
+	-fx-text-fill: -mx-text-secondary;
+}
+
+.adStepCurrent {
+	-fx-background-color: -mx-primary-soft;
+}
+
+.adStepCurrent .adStepBadge {
+	-fx-background-color: -mx-primary;
+	-fx-border-color: -mx-primary;
+	-fx-text-fill: -mx-on-primary;
+}
+
+.applicantDisplay .adStepCurrent .adStepTitle {
+	-fx-text-fill: -mx-primary;
+	-fx-font-family: "Noto Sans SemiBold";
+}
+
+.adStepDone .adStepBadge {
+	-fx-background-color: -mx-success-soft;
+	-fx-border-color: -mx-success;
+	-fx-text-fill: -mx-success;
+}
+
+.applicantDisplay .adStepSkipped .adStepTitle,
+.applicantDisplay .adStepSkipped .adStepBadge {
+	-fx-text-fill: -mx-text-placeholder;
+}
+
+/* ---- page -------------------------------------------------------------- */
+
+.adScroll,
+.adScroll > .viewport {
+	-fx-background-color: transparent;
+	-fx-background: transparent;
+	-fx-border-color: transparent;
+}
+
+.adPage {
+	-fx-padding: 28 40 28 40;
+}
+
+.applicantDisplay .adPageTitle {
+	-fx-font-size: 30px;
+	-fx-font-family: "Noto Sans SemiBold";
+}
+
+.applicantDisplay .adPageTitleSecondary {
+	-fx-font-size: 18px;
+}
+
+.applicantDisplay .adPageHint {
+	-fx-font-size: 18px;
+	-fx-text-fill: -mx-text-secondary;
+}
+
+.adCard {
+	-fx-background-color: -mx-surface;
+	-fx-background-radius: 16;
+	-fx-border-color: -mx-border-subtle;
+	-fx-border-radius: 16;
+	-fx-padding: 28;
+}
+
+/* ---- fields ------------------------------------------------------------ */
+
+.adField {
+	-fx-background-color: -mx-field;
+	-fx-background-radius: 12;
+	-fx-border-color: -mx-border-subtle;
+	-fx-border-radius: 12;
+	-fx-border-width: 1.5;
+	-fx-padding: 16 20 18 20;
+}
+
+.adFieldFocused {
+	-fx-border-color: -mx-primary;
+	-fx-border-width: 2.5;
+	-fx-background-color: -mx-primary-soft;
+}
+
+.adFieldChanged {
+	-fx-background-color: -mx-success-soft;
+	-fx-border-color: -mx-success;
+}
+
+.applicantDisplay .adFieldLabel {
+	-fx-font-size: 16px;
+	-fx-text-fill: -mx-text-secondary;
+	-fx-font-family: "Noto Sans Medium";
+}
+
+.applicantDisplay .adFieldLabelSecondary {
+	-fx-font-size: 14px;
+}
+
+.applicantDisplay .adValue {
+	-fx-font-size: 24px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-text-fill: -mx-text;
+}
+
+.applicantDisplay .adEmpty {
+	-fx-font-size: 18px;
+	-fx-text-fill: -mx-text-placeholder;
+	-fx-font-style: italic;
+}
+
+.applicantDisplay .adDetail {
+	-fx-font-size: 16px;
+	-fx-text-fill: -mx-text-secondary;
+}
+
+.applicantDisplay .adLangTag {
+	-fx-font-size: 12px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-text-fill: -mx-text-muted;
+	-fx-background-color: -mx-surface-sunken;
+	-fx-background-radius: 6;
+	-fx-padding: 2 6 2 6;
+}
+
+.applicantDisplay .adChip {
+	-fx-font-size: 14px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-background-radius: 999;
+	-fx-padding: 4 12 4 12;
+}
+
+.applicantDisplay .adChipActive {
+	-fx-text-fill: -mx-on-primary;
+	-fx-background-color: -mx-primary;
+}
+
+.applicantDisplay .adChipSuccess {
+	-fx-text-fill: -mx-success;
+	-fx-background-color: -mx-success-soft;
+}
+
+.applicantDisplay .adChipPending {
+	-fx-text-fill: -mx-text-secondary;
+	-fx-background-color: -mx-surface-sunken;
+}
+
+.applicantDisplay .adCheckMark {
+	-fx-min-width: 32px;
+	-fx-min-height: 32px;
+	-fx-alignment: center;
+	-fx-background-radius: 999;
+	-fx-font-size: 17px;
+	-fx-font-family: "Noto Sans SemiBold";
+}
+
+.applicantDisplay .adCheckYes {
+	-fx-text-fill: -mx-success;
+	-fx-background-color: -mx-success-soft;
+}
+
+.applicantDisplay .adCheckNo {
+	-fx-text-fill: -mx-text-muted;
+	-fx-background-color: -mx-surface-sunken;
+}
+
+.adHtmlFrame,
+.adPreviewFrame,
+.adPhotoFrame {
+	-fx-background-color: -mx-surface;
+	-fx-border-color: -mx-border-subtle;
+	-fx-border-radius: 12;
+	-fx-background-radius: 12;
+	-fx-padding: 4;
+}
+
+.adBioRow {
+	-fx-padding: 4 0 4 0;
+}
+
+.applicantDisplay .adBioName {
+	-fx-font-size: 18px;
+	-fx-font-family: "Noto Sans Medium";
+}
+
+.applicantDisplay .adBioException {
+	-fx-font-size: 15px;
+	-fx-text-fill: -mx-warning;
+}
+
+/* ---- footer ------------------------------------------------------------ */
+
+.adFooter {
+	-fx-background-color: -mx-primary-soft;
+	-fx-border-color: -mx-primary-soft-border transparent transparent transparent;
+	-fx-border-width: 1 0 0 0;
+	-fx-padding: 14 40 14 40;
+}
+
+.applicantDisplay .adFooterIcon {
+	-fx-min-width: 28px;
+	-fx-min-height: 28px;
+	-fx-alignment: center;
+	-fx-background-color: -mx-primary;
+	-fx-background-radius: 999;
+	-fx-text-fill: -mx-on-primary;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-font-size: 15px;
+}
+
+.applicantDisplay .adFooterText {
+	-fx-font-size: 18px;
+	-fx-text-fill: -mx-primary-pressed;
+}
+
+/* ---- welcome / waiting / submitted ------------------------------------- */
+
+.adCentered {
+	-fx-padding: 48;
+	-fx-max-width: 900px;
+}
+
+.applicantDisplay .adHeroTitle {
+	-fx-font-size: 40px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-text-alignment: center;
+	-fx-alignment: center;
+}
+
+.applicantDisplay .adHeroTitleSecondary {
+	-fx-font-size: 24px;
+	-fx-text-alignment: center;
+	-fx-alignment: center;
+}
+
+.applicantDisplay .adHeroHint {
+	-fx-font-size: 20px;
+	-fx-text-fill: -mx-text-secondary;
+	-fx-text-alignment: center;
+	-fx-alignment: center;
+}
+
+.adCentered > .v-box {
+	-fx-alignment: center;
+}
+
+.applicantDisplay .adHeroIcon,
+.applicantDisplay .adHeroIconMuted {
+	-fx-min-width: 96px;
+	-fx-min-height: 96px;
+	-fx-alignment: center;
+	-fx-background-radius: 999;
+	-fx-font-size: 48px;
+	-fx-font-family: "Noto Sans SemiBold";
+}
+
+.applicantDisplay .adHeroIcon {
+	-fx-text-fill: -mx-success;
+	-fx-background-color: -mx-success-soft;
+}
+
+.applicantDisplay .adHeroIconMuted {
+	-fx-text-fill: -mx-primary;
+	-fx-background-color: -mx-primary-soft;
+}
+
+.adIdBox {
+	-fx-background-color: -mx-surface;
+	-fx-background-radius: 16;
+	-fx-border-color: -mx-border-subtle;
+	-fx-border-radius: 16;
+	-fx-padding: 20 36 24 36;
+}
+
+.applicantDisplay .adIdCaption {
+	-fx-font-size: 16px;
+	-fx-text-fill: -mx-text-muted;
+}
+
+.applicantDisplay .adIdNumber {
+	-fx-font-size: 34px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-text-fill: -mx-primary;
+}
+
+/* ---- summary (preview / authentication) -------------------------------- */
+
+.applicantDisplay .adSectionTitle {
+	-fx-font-size: 22px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-text-fill: -mx-primary;
+}
+
+.applicantDisplay .adSectionTitleSecondary {
+	-fx-font-size: 15px;
+}
+
+.adBanner {
+	-fx-background-color: -mx-primary-soft;
+	-fx-background-radius: 16;
+	-fx-border-color: -mx-primary-soft-border;
+	-fx-border-radius: 16;
+	-fx-padding: 18 24 18 24;
+}
+
+.applicantDisplay .adBannerIcon {
+	-fx-min-width: 48px;
+	-fx-min-height: 48px;
+	-fx-alignment: center;
+	-fx-background-color: -mx-primary;
+	-fx-background-radius: 999;
+	-fx-text-fill: -mx-on-primary;
+	-fx-font-size: 22px;
+	-fx-font-family: "Noto Sans SemiBold";
+}
+
+.applicantDisplay .adBannerTitle {
+	-fx-font-size: 22px;
+	-fx-font-family: "Noto Sans SemiBold";
+	-fx-text-fill: -mx-primary-pressed;
+}
+
+.applicantDisplay .adBannerText {
+	-fx-font-size: 17px;
+	-fx-text-fill: -mx-primary-pressed;
+}
+
+.applicantDisplay .adChipWarning {
+	-fx-text-fill: -mx-warning;
+	-fx-background-color: -mx-warning-soft;
+}
