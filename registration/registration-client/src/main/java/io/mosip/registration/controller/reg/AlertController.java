@@ -102,6 +102,9 @@ public class AlertController extends BaseController implements Initializable {
 			imageVbox.setAlignment(Pos.TOP_CENTER);
 		}
 
+		// size to the content (title, wrapped message, OK row) instead of the caller's length-based estimate
+		alertGridPane.setPrefHeight(javafx.scene.layout.Region.USE_COMPUTED_SIZE);
+
 		LOGGER.info(LOG_ALERT_GENERATION, APPLICATION_NAME, APPLICATION_ID, "Alert generation has been ended");
 
 	}

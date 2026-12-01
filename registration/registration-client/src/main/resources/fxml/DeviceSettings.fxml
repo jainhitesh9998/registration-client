@@ -5,88 +5,101 @@
 <?import java.lang.*?>
 <?import javafx.scene.layout.*?>
 
-<GridPane fx:id="deviceSettingsRoot" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="800.0" xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1" fx:controller="io.mosip.registration.controller.settings.impl.DeviceSettingsController">
+<!-- Device settings (DeviceSettingsController). Page template: app bar, page header (breadcrumb + title), a card
+     with the SBI port-range toolbar (Apply appears once a port is edited) and Scan now, then one card per detected
+     device type. Same fx:ids / handlers / node types as before. -->
+<GridPane fx:id="deviceSettingsRoot" prefHeight="600.0" prefWidth="800.0" styleClass="parentPane" xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1" fx:controller="io.mosip.registration.controller.settings.impl.DeviceSettingsController">
   <columnConstraints>
-    <ColumnConstraints hgrow="SOMETIMES" percentWidth="100.0" />
+    <ColumnConstraints hgrow="ALWAYS" percentWidth="100.0" />
   </columnConstraints>
   <rowConstraints>
-    <RowConstraints percentHeight="100.0" vgrow="SOMETIMES" />
+    <RowConstraints percentHeight="100.0" vgrow="ALWAYS" />
   </rowConstraints>
    <children>
       <GridPane>
         <columnConstraints>
-          <ColumnConstraints hgrow="SOMETIMES" percentWidth="100.0" />
+          <ColumnConstraints hgrow="ALWAYS" percentWidth="100.0" />
         </columnConstraints>
         <rowConstraints>
-          <RowConstraints percentHeight="6.0" vgrow="SOMETIMES" />
-          <RowConstraints percentHeight="8.0" vgrow="SOMETIMES" />
-          <RowConstraints percentHeight="86.0" vgrow="SOMETIMES" />
+          <RowConstraints percentHeight="5.5" vgrow="NEVER" />
+          <RowConstraints percentHeight="10.0" valignment="CENTER" vgrow="NEVER" />
+          <RowConstraints percentHeight="84.5" vgrow="ALWAYS" />
         </rowConstraints>
          <children>
-            <HBox alignment="CENTER" prefHeight="100.0" prefWidth="200.0" GridPane.rowIndex="1">
-               <children>
-                  <Label fx:id="headerLabel" styleClass="mainHeader" />
-               </children>
-            </HBox>
-            <GridPane GridPane.rowIndex="2">
-              <columnConstraints>
-                <ColumnConstraints hgrow="SOMETIMES" percentWidth="5.0" />
-                <ColumnConstraints hgrow="SOMETIMES" percentWidth="90.0" />
-                  <ColumnConstraints hgrow="SOMETIMES" percentWidth="5.0" />
-              </columnConstraints>
-              <rowConstraints>
-                  <RowConstraints percentHeight="10.0" vgrow="SOMETIMES" />
-                  <RowConstraints percentHeight="90.0" vgrow="SOMETIMES" />
-              </rowConstraints>
-               <children>
-                  <ScrollPane fx:id="contentPane" fitToHeight="true" fitToWidth="true" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                     <opaqueInsets>
-                        <Insets top="20.0" />
-                     </opaqueInsets>
-                  </ScrollPane>
-                  <GridPane fx:id="subContentGridPane" GridPane.columnIndex="1">
-                    <columnConstraints>
-                      <ColumnConstraints hgrow="SOMETIMES" percentWidth="80.0" />
-                      <ColumnConstraints hgrow="SOMETIMES" percentWidth="20.0" />
-                    </columnConstraints>
-                    <rowConstraints>
-                      <RowConstraints percentHeight="100.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
-                     <children>
-                        <HBox alignment="CENTER_LEFT" spacing="20.0">
-                           <children>
-                              <Label styleClass="settingsLabelStyle" text="%portRange" />
-                              <TextField fx:id="fromPort" promptText="%fromPort" styleClass="deviceSettingsTextFieldStyle" />
-                              <Label styleClass="settingsLabelStyle" text="-" />
-                              <TextField fx:id="toPort" promptText="%toPort" styleClass="deviceSettingsTextFieldStyle" />
-                              <Button fx:id="submit" mnemonicParsing="false" onAction="#modifyPortRange" styleClass="contiuneButton" text="%submit" visible="false" />
-                           </children>
-                        </HBox>
-                        <HBox alignment="CENTER_RIGHT" prefHeight="100.0" prefWidth="200.0" GridPane.columnIndex="1">
-                           <children>
-                              <Button mnemonicParsing="false" onAction="#scanForDevices" styleClass="contiuneButton" text="%scanNow" />
-                           </children>
-                        </HBox>
-                     </children>
-                  </GridPane>
-               </children>
-            </GridPane>
             <GridPane fx:id="header">
               <columnConstraints>
-                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="100.0" prefWidth="100.0" />
+                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
               </columnConstraints>
               <rowConstraints>
-                <RowConstraints minHeight="10.0" percentHeight="100.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
               </rowConstraints>
               <children>
                     <fx:include fx:id="Header" prefHeight="${header.height}" prefWidth="${header.width}" source="Header.fxml" />
                </children>
             </GridPane>
-            <StackPane fx:id="progressIndicatorPane" visible="false" GridPane.rowIndex="2">
+            <GridPane styleClass="pageHeaderGrid" GridPane.rowIndex="1">
+              <columnConstraints>
+                <ColumnConstraints hgrow="ALWAYS" />
+              </columnConstraints>
+              <rowConstraints>
+                <RowConstraints valignment="CENTER" vgrow="ALWAYS" />
+              </rowConstraints>
                <children>
-                  <ProgressIndicator fx:id="progressIndicator" prefHeight="100.0" prefWidth="100.0" progress="0.0" />
+                  <VBox alignment="CENTER_LEFT" styleClass="pageHeaderTitles">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" styleClass="breadcrumb">
+                           <children>
+                              <Button mnemonicParsing="false" onAction="#goToHomePage" styleClass="homeButton" text="%home" />
+                              <Label styleClass="headerLabel" text="%/settings" />
+                           </children>
+                        </HBox>
+                        <Label fx:id="headerLabel" styleClass="mainHeader" />
+                     </children>
+                  </VBox>
                </children>
-            </StackPane>
+            </GridPane>
+            <GridPane styleClass="pageBody" vgap="16.0" GridPane.rowIndex="2">
+              <columnConstraints>
+                <ColumnConstraints hgrow="ALWAYS" percentWidth="100.0" />
+              </columnConstraints>
+              <rowConstraints>
+                  <RowConstraints vgrow="NEVER" />
+                  <RowConstraints vgrow="ALWAYS" />
+              </rowConstraints>
+               <children>
+                  <GridPane fx:id="subContentGridPane" hgap="16.0" styleClass="contentCard, deviceToolbar">
+                    <columnConstraints>
+                      <ColumnConstraints hgrow="ALWAYS" />
+                      <ColumnConstraints halignment="RIGHT" hgrow="NEVER" />
+                    </columnConstraints>
+                    <rowConstraints>
+                      <RowConstraints valignment="CENTER" vgrow="NEVER" />
+                    </rowConstraints>
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <Label styleClass="settingsLabelStyle" text="%portRange" />
+                              <TextField fx:id="fromPort" promptText="%fromPort" styleClass="deviceSettingsTextFieldStyle" />
+                              <Label styleClass="settingsLabelStyle" text="&#8211;" />
+                              <TextField fx:id="toPort" promptText="%toPort" styleClass="deviceSettingsTextFieldStyle" />
+                              <Button fx:id="submit" managed="${submit.visible}" mnemonicParsing="false" onAction="#modifyPortRange" styleClass="backButton" text="%apply" visible="false" />
+                           </children>
+                        </HBox>
+                        <Button mnemonicParsing="false" onAction="#scanForDevices" styleClass="contiuneButton" text="%scanNow" GridPane.columnIndex="1" />
+                     </children>
+                  </GridPane>
+                  <ScrollPane fx:id="contentPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="deviceListScroll" GridPane.rowIndex="1">
+                     <opaqueInsets>
+                        <Insets top="20.0" />
+                     </opaqueInsets>
+                  </ScrollPane>
+                  <StackPane fx:id="progressIndicatorPane" visible="false" GridPane.rowIndex="1">
+                     <children>
+                        <ProgressIndicator fx:id="progressIndicator" maxHeight="64.0" maxWidth="64.0" progress="0.0" />
+                     </children>
+                  </StackPane>
+               </children>
+            </GridPane>
          </children>
       </GridPane>
    </children>

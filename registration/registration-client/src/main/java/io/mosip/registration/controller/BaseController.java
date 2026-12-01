@@ -866,6 +866,85 @@ public class BaseController {
 	 *
 	 * @return the registration DTO from session
 	 */
+	/**
+	 * Label from the application-language bundle, or {@code fallback} when the key is not configured.
+	 *
+	 * @param key      label key
+	 * @param fallback value used when the bundle has no such key
+	 * @return the label text
+	 */
+	/**
+	 * Shows text as one label per word / number. JavaFX misplaces the spaces next to digits inside right-to-left
+	 * text ("الخطوة 2 من 6" renders as "الخطوة2 من6"); a box of tokens is mirrored as a whole and reads correctly in
+	 * both directions.
+	 */
+	protected void setTokenizedText(javafx.scene.layout.Pane box, String text, String tokenStyleClass) {
+		box.getChildren().clear();
+		if (text == null || text.isBlank()) {
+			return;
+		}
+		for (String token : text.trim().split("\\s+")) {
+			javafx.scene.control.Label word = new javafx.scene.control.Label(token);
+			word.getStyleClass().add(tokenStyleClass);
+			box.getChildren().add(word);
+		}
+	}
+
+	/**
+	 * Recolours a legacy icon (pink, black, or drawn on a white / grey square) to one theme colour, so settings and
+	 * device icons match the rest of the UI without replacing the image assets: the darker or more saturated a pixel
+	 * is against the icon's lightest tone, the more opaque it becomes in the tint colour; white goes transparent.
+	 */
+	public static void tintIcon(ImageView imageView, String color) {
+		Image source = imageView.getImage();
+		if (source == null || source.getPixelReader() == null || source.getWidth() < 1 || source.getHeight() < 1)
+			return;
+		javafx.scene.image.PixelReader reader = source.getPixelReader();
+		int width = (int) source.getWidth();
+		int height = (int) source.getHeight();
+		double darkest = 1.0;
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				javafx.scene.paint.Color pixel = reader.getColor(x, y);
+				if (pixel.getOpacity() > 0.5)
+					darkest = Math.min(darkest, luminance(pixel));
+			}
+		}
+		double range = Math.max(0.05, 1.0 - darkest);
+		javafx.scene.paint.Color tint = javafx.scene.paint.Color.web(color);
+		WritableImage tinted = new WritableImage(width, height);
+		PixelWriter writer = tinted.getPixelWriter();
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				javafx.scene.paint.Color pixel = reader.getColor(x, y);
+				double ink = Math.min(1.0, Math.max(0.0, (1.0 - luminance(pixel)) / range));
+				writer.setColor(x, y, new javafx.scene.paint.Color(tint.getRed(), tint.getGreen(), tint.getBlue(),
+						pixel.getOpacity() * ink));
+			}
+		}
+		imageView.setImage(tinted);
+	}
+
+	private static double luminance(javafx.scene.paint.Color pixel) {
+		return 0.2126 * pixel.getRed() + 0.7152 * pixel.getGreen() + 0.0722 * pixel.getBlue();
+	}
+
+	/** The theme's primary colour (application.css -mx-primary), for {@link #tintIcon}. */
+	public static final String ICON_TINT = "#4A2BC2";
+
+	protected String getLabelOrDefault(String key, String fallback) {
+		try {
+			ResourceBundle labels = ApplicationContext.getBundle(ApplicationContext.applicationLanguage(),
+					RegistrationConstants.LABELS);
+			if (labels != null && labels.containsKey(key)) {
+				return labels.getString(key);
+			}
+		} catch (RuntimeException exception) {
+			LOGGER.debug("Label {} not available", key);
+		}
+		return fallback;
+	}
+
 	public RegistrationDTO getRegistrationDTOFromSession() {
 		RegistrationDTO registrationDTO = null;
 		if (SessionContext.map() != null && !SessionContext.map().isEmpty()) {

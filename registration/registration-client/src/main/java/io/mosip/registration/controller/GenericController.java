@@ -4,6 +4,7 @@ import static io.mosip.registration.constants.RegistrationConstants.EMPTY;
 import static io.mosip.registration.constants.RegistrationConstants.HASH;
 import static io.mosip.registration.constants.RegistrationConstants.REG_AUTH_PAGE;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -57,6 +58,7 @@ import io.mosip.registration.util.control.impl.TextFieldFxControl;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.ListChangeListener;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import javafx.concurrent.WorkerStateEvent;
@@ -67,6 +69,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
@@ -78,7 +81,9 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.RowConstraints;
+import javafx.scene.layout.VBox;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import lombok.SneakyThrows;
@@ -98,6 +103,12 @@ public class GenericController extends BaseController {
 	protected static final Logger LOGGER = AppConfig.getLogger(GenericController.class);
 
 	private static final String TAB_LABEL_ERROR_CLASS = "tabErrorLabel";
+	/** Style class on the node of a field that blocks the current step (red label/border, see application.css). */
+	private static final String FIELD_INVALID_CLASS = "fieldInvalid";
+	/** How many field names the step error line lists before summarising the rest as "+N more". */
+	private static final int MAX_LISTED_INVALID_FIELDS = 4;
+	/** True once Continue was refused on the current step: field edits then re-check the step and update the error line. */
+	private boolean stepErrorShown;
 	private static final String LABEL_CLASS = "additionaInfoReqIdLabel";
 	private static final String NAV_LABEL_CLASS = "navigationLabel";
 	private static final String TEXTFIELD_CLASS = "preregFetchBtnStyle";
@@ -122,6 +133,18 @@ public class GenericController extends BaseController {
 
 	@FXML
 	private AnchorPane navigationAnchorPane;
+
+	/** Step rail of the registration wizard; optional (layouts without it keep the visible tab headers). */
+	@FXML
+	private VBox stepRail;
+
+	private static final String STEP_TABS_CLASS = "stepTabs";
+	private static final String STEP_ITEM_CLASS = "stepItem";
+	private static final String STEP_CURRENT_CLASS = "stepCurrent";
+	private static final String STEP_COMPLETED_CLASS = "stepCompleted";
+	private static final String STEP_DISABLED_CLASS = "stepDisabled";
+	private static final String STEP_ERROR_CLASS = "stepError";
+	private static final String STEP_PROGRESS_KEY = "stepProgress";
 
 	@FXML
 	private Button next;
@@ -168,6 +191,7 @@ public class GenericController extends BaseController {
 	}
 	
 	private void initialize(RegistrationDTO registrationDTO) {
+		stepErrorShown = false;
 		orderedScreens.clear();
 		fxControlMap.clear();
 		hierarchyLevels.clear();
@@ -195,20 +219,24 @@ public class GenericController extends BaseController {
 
 		HBox hBox = new HBox();
 		hBox.setAlignment(Pos.CENTER_LEFT);
-		hBox.setSpacing(20);
-		hBox.setPrefHeight(100);
 		hBox.setPrefWidth(200);
+
+		// label above the input row, like every other form field
+		VBox field = new VBox(6);
+		HBox inputRow = new HBox(12);
+		inputRow.setAlignment(Pos.CENTER_LEFT);
+		hBox.getChildren().add(field);
 
 		Label label = new Label();
 		label.getStyleClass().add(LABEL_CLASS);
 		label.setId("preRegistrationLabel");
 		label.setText(ApplicationContext.getBundle(langCode, RegistrationConstants.LABELS)
 				.getString("applicationId"));
-		hBox.getChildren().add(label);
+		field.getChildren().addAll(label, inputRow);
 		TextField textField = new TextField();
 		textField.setId("preRegistrationId");
 		textField.getStyleClass().add(TEXTFIELD_CLASS);
-		hBox.getChildren().add(textField);
+		inputRow.getChildren().add(textField);
 		Button button = new Button();
 		button.setId("fetchBtn");
 		button.getStyleClass().add("contiuneButton");
@@ -219,11 +247,11 @@ public class GenericController extends BaseController {
 			executePreRegFetchTask(textField);
 		});
 
-		hBox.getChildren().add(button);
+		inputRow.getChildren().add(button);
 		progressIndicator = new ProgressIndicator();
 		progressIndicator.setId("progressIndicator");
 		progressIndicator.setVisible(false);
-		hBox.getChildren().add(progressIndicator);
+		inputRow.getChildren().add(progressIndicator);
 		return hBox;
 	}
 
@@ -434,11 +462,11 @@ public class GenericController extends BaseController {
 		gridPane.getRowConstraints().addAll(topRowConstraints,midRowConstraints, bottomRowConstraints);
 
 		ColumnConstraints columnConstraint1 = new ColumnConstraints();
-		columnConstraint1.setPercentWidth(5);
+		columnConstraint1.setPercentWidth(3);
 		ColumnConstraints columnConstraint2 = new ColumnConstraints();
-		columnConstraint2.setPercentWidth(90);
+		columnConstraint2.setPercentWidth(94);
 		ColumnConstraints columnConstraint3 = new ColumnConstraints();
-		columnConstraint3.setPercentWidth(5);
+		columnConstraint3.setPercentWidth(3);
 
 		gridPane.getColumnConstraints().addAll(columnConstraint1, columnConstraint2,
 				columnConstraint3);
@@ -454,8 +482,8 @@ public class GenericController extends BaseController {
 		ColumnConstraints columnConstraint = new ColumnConstraints();
 		columnConstraint.setPercentWidth(100);
 		groupGridPane.getColumnConstraints().add(columnConstraint);
-		groupGridPane.setHgap(20);
-		groupGridPane.setVgap(20);
+		groupGridPane.setHgap(24);
+		groupGridPane.setVgap(24);
 		return groupGridPane;
 	}
 
@@ -632,14 +660,13 @@ public class GenericController extends BaseController {
 				return false;
 			}
 
-			for(UiFieldDTO field : result.get().getFields()) {
-				if(getFxControl(field.getId()) != null && !getFxControl(field.getId()).canContinue()) {
-					LOGGER.error("Screen validation , fieldId : {} has invalid value", field.getId()); 
-					String label = getFxControl(field.getId()).getUiSchemaDTO().getLabel().getOrDefault(ApplicationContext.applicationLanguage(), field.getId());
-					showHideErrorNotification(label);
-					isValid = false;
-					break;
-				}
+			List<UiFieldDTO> invalidFields = getInvalidFields(result.get());
+			markInvalidFields(result.get(), invalidFields);
+			if (!invalidFields.isEmpty()) {
+				invalidFields.forEach(field -> LOGGER.error("Screen validation , fieldId : {} has invalid value", field.getId()));
+				showInvalidFieldNotification(invalidFields);
+				scrollToField(getFxControl(invalidFields.get(0).getId()).getNode());
+				isValid = false;
 			}
 		}
 		if (isValid) {
@@ -658,7 +685,113 @@ public class GenericController extends BaseController {
 		this.notification = notification;
 	}
 
+	/** Fields of the screen that block Continue, in screen order. */
+	private List<UiFieldDTO> getInvalidFields(UiScreenDTO screen) {
+		return screen.getFields().stream()
+				.filter(field -> getFxControl(field.getId()) != null && !getFxControl(field.getId()).canContinue())
+				.collect(Collectors.toList());
+	}
+
+	/** Highlights every blocking field of the screen and clears the highlight from the others. */
+	private void markInvalidFields(UiScreenDTO screen, List<UiFieldDTO> invalidFields) {
+		for (UiFieldDTO field : screen.getFields()) {
+			FxControl control = getFxControl(field.getId());
+			if (control == null || control.getNode() == null)
+				continue;
+			control.getNode().getStyleClass().remove(FIELD_INVALID_CLASS);
+			if (invalidFields.contains(field))
+				control.getNode().getStyleClass().add(FIELD_INVALID_CLASS);
+		}
+	}
+
+	/**
+	 * One line naming everything that blocks the step: the field's own reason when a single field blocks it and can
+	 * say why (exception photo, document types), otherwise the labels of all blocking fields.
+	 */
+	private void showInvalidFieldNotification(List<UiFieldDTO> invalidFields) {
+		stepErrorShown = true;
+		String language = ApplicationContext.applicationLanguage();
+		List<String> names = invalidFields.stream()
+				.map(field -> field.getLabel() == null ? field.getId() : field.getLabel().getOrDefault(language, field.getId()))
+				.collect(Collectors.toList());
+		String reason = getFxControl(invalidFields.get(0).getId()).getInvalidReason();
+		String text;
+		if (invalidFields.size() == 1 && reason != null && !reason.isBlank()) {
+			text = reason;
+		} else {
+			List<String> listed = new ArrayList<>(names.subList(0, Math.min(names.size(), MAX_LISTED_INVALID_FIELDS)));
+			if (names.size() > MAX_LISTED_INVALID_FIELDS) {
+				listed.add(getMessageOrDefault("SCREEN_FIELDS_MORE", "+{0} more")
+						.replace("{0}", String.valueOf(names.size() - MAX_LISTED_INVALID_FIELDS)));
+			}
+			text = getMessageOrDefault("SCREEN_FIELDS_TO_FIX", "Complete or correct the highlighted fields to continue:")
+					+ " " + String.join(", ", listed);
+		}
+		Tooltip toolTip = new Tooltip(String.join("\n", names));
+		toolTip.setWrapText(true);
+		notification.setTooltip(toolTip);
+		notification.setText(text);
+	}
+
+	private String getMessageOrDefault(String key, String fallback) {
+		java.util.ResourceBundle bundle = ApplicationContext.getBundle(ApplicationContext.applicationLanguage(), RegistrationConstants.MESSAGES);
+		return bundle != null && bundle.containsKey(key) ? bundle.getString(key) : fallback;
+	}
+
+	/** Scrolls the step's scroll pane so the node is in view (top of the node with a little room above). */
+	private void scrollToField(Node node) {
+		if (node == null)
+			return;
+		javafx.scene.Parent parent = node.getParent();
+		while (parent != null && !(parent instanceof ScrollPane))
+			parent = parent.getParent();
+		if (parent == null || ((ScrollPane) parent).getContent() == null)
+			return;
+		ScrollPane scrollPane = (ScrollPane) parent;
+		Node content = scrollPane.getContent();
+		double contentHeight = content.getLayoutBounds().getHeight();
+		double viewportHeight = scrollPane.getViewportBounds().getHeight();
+		if (contentHeight <= viewportHeight)
+			return;
+		double nodeTop = content.sceneToLocal(node.localToScene(node.getLayoutBounds())).getMinY();
+		double target = (nodeTop - 24) / (contentHeight - viewportHeight);
+		scrollPane.setVvalue(Math.max(scrollPane.getVmin(), Math.min(scrollPane.getVmax(), target)));
+	}
+
+	/**
+	 * After Continue was refused, re-checks the current step whenever a field changes so the highlight and the error
+	 * line follow the operator's corrections (and disappear once the step is complete).
+	 */
+	public void revalidateCurrentStep() {
+		if (!stepErrorShown || anchorPane == null || getRegistrationDTOFromSession() == null)
+			return;
+		Node lookup = anchorPane.lookup(HASH + getRegistrationDTOFromSession().getRegistrationId());
+		if (!(lookup instanceof TabPane))
+			return;
+		// selectedIndex, not selectedItem: a refused Continue re-selects the old step from inside the index listener,
+		// after which selectedItem can still point at the step that was refused
+		TabPane tabPane = (TabPane) lookup;
+		int index = tabPane.getSelectionModel().getSelectedIndex();
+		if (index < 0 || index >= tabPane.getTabs().size())
+			return;
+		Tab tab = tabPane.getTabs().get(index);
+		Optional<UiScreenDTO> screen = orderedScreens.values().stream()
+				.filter(s -> s.getName().equals(tab.getId().replace("_tab", EMPTY))).findFirst();
+		if (screen.isEmpty())
+			return;
+		List<UiFieldDTO> invalidFields = getInvalidFields(screen.get());
+		markInvalidFields(screen.get(), invalidFields);
+		if (invalidFields.isEmpty()) {
+			showHideErrorNotification(null);
+			tab.getStyleClass().remove(TAB_LABEL_ERROR_CLASS);
+		} else {
+			showInvalidFieldNotification(invalidFields);
+		}
+	}
+
 	public void showHideErrorNotification(String fieldName) {
+		if (fieldName == null)
+			stepErrorShown = false;
 		Tooltip toolTip = new Tooltip(fieldName);
 		toolTip.prefWidthProperty().bind(notification.widthProperty());
 		toolTip.setWrapText(true);
@@ -678,10 +811,13 @@ public class GenericController extends BaseController {
 				break;
 			}
 
-			boolean anyInvalidField = screen.getFields()
-					.stream()
-					.anyMatch( field -> getFxControl(field.getId()) != null &&
-							getFxControl(field.getId()).canContinue() == false );
+			List<UiFieldDTO> invalidFields = getInvalidFields(screen);
+			markInvalidFields(screen, invalidFields);
+			boolean anyInvalidField = !invalidFields.isEmpty();
+			if (anyInvalidField) {
+				// tell the operator what blocks the step, like isScreenValid does when moving between steps
+				showInvalidFieldNotification(invalidFields);
+			}
 
 			Optional<Tab> result = tabPane.getTabs().stream()
 					.filter(t -> t.getId().equalsIgnoreCase(screen.getName()+"_tab"))
@@ -702,13 +838,115 @@ public class GenericController extends BaseController {
 		TabPane tabPane = new TabPane();
 		tabPane.setId(getRegistrationDTOFromSession().getRegistrationId());
 		tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-		tabPane.prefWidthProperty().bind(anchorPane.widthProperty());
-		tabPane.prefHeightProperty().bind(anchorPane.heightProperty());
+		// Fill the wizard card through anchors. Binding the pref size to the card's size feeds back into the
+		// card's own min size (AnchorPane uses an un-anchored child's pref size), so it grew on every layout pass.
+		AnchorPane.setTopAnchor(tabPane, 0.0);
+		AnchorPane.setRightAnchor(tabPane, 0.0);
+		AnchorPane.setBottomAnchor(tabPane, 0.0);
+		AnchorPane.setLeftAnchor(tabPane, 0.0);
+		tabPane.setMinSize(0, 0);
 
 		setTabSelectionChangeEventHandler(tabPane);
 		anchorPane.getChildren().add(tabPane);
 		addNavigationButtons(processSpecDto);
 		return tabPane;
+	}
+
+	/**
+	 * Builds the wizard step rail from the tabs of the process (whatever screens the process / UI spec defines,
+	 * plus preview and authentication). The TabPane stays the single source of truth: a click on a step selects
+	 * its tab, so the existing selection handler still validates and may veto the move; the rail only reflects
+	 * the TabPane state (selection, disabled tabs, tabs flagged with errors). Rebuilt if the tab list changes.
+	 */
+	private void buildStepRail(TabPane tabPane) {
+		if (stepRail == null || tabPane == null) {
+			return;
+		}
+		if (!tabPane.getStyleClass().contains(STEP_TABS_CLASS)) {
+			tabPane.getStyleClass().add(STEP_TABS_CLASS);
+			tabPane.getTabs().addListener((ListChangeListener<Tab>) change -> buildStepRail(tabPane));
+			tabPane.getSelectionModel().selectedIndexProperty()
+					.addListener((observable, oldValue, newValue) -> refreshStepRail(tabPane));
+		}
+
+		stepRail.getChildren().clear();
+		VBox steps = new VBox();
+		steps.getStyleClass().add("stepList");
+		for (int index = 0; index < tabPane.getTabs().size(); index++) {
+			Tab tab = tabPane.getTabs().get(index);
+			Label badge = new Label(String.valueOf(index + 1));
+			badge.getStyleClass().add("stepBadge");
+			badge.setMinWidth(Region.USE_PREF_SIZE);
+			Label title = new Label();
+			title.textProperty().bind(tab.textProperty());
+			title.setWrapText(true);
+			title.getStyleClass().add("stepTitle");
+			HBox item = new HBox(badge, title);
+			item.setAlignment(Pos.CENTER_LEFT);
+			item.getStyleClass().add(STEP_ITEM_CLASS);
+			item.setUserData(tab);
+			item.setOnMouseClicked(event -> {
+				if (!tab.isDisabled()) {
+					tabPane.getSelectionModel().select(tab);
+				}
+			});
+			if (tab.getProperties().putIfAbsent(STEP_ITEM_CLASS, Boolean.TRUE) == null) {
+				tab.disableProperty().addListener((observable, oldValue, newValue) -> refreshStepRail(tabPane));
+				tab.getStyleClass().addListener((ListChangeListener<String>) change -> refreshStepRail(tabPane));
+			}
+			steps.getChildren().add(item);
+		}
+		ProgressBar progress = new ProgressBar(0);
+		progress.setMaxWidth(Double.MAX_VALUE);
+		progress.getStyleClass().add("stepProgressBar");
+		// one label per word / number: JavaFX misplaces spaces next to digits inside right-to-left text, while an
+		// HBox of tokens mirrors correctly ("Step 2 of 6" / "الخطوة 2 من 6")
+		HBox progressLabel = new HBox();
+		progressLabel.setId("stepProgressText");
+		progressLabel.getStyleClass().add("stepProgressLabel");
+		stepRail.getChildren().addAll(steps, progress, progressLabel);
+		refreshStepRail(tabPane);
+	}
+
+	private void refreshStepRail(TabPane tabPane) {
+		if (stepRail == null || stepRail.getChildren().size() < 3) {
+			return;
+		}
+		VBox steps = (VBox) stepRail.getChildren().get(0);
+		int count = tabPane.getTabs().size();
+		int selected = tabPane.getSelectionModel().getSelectedIndex();
+		for (Node node : steps.getChildren()) {
+			if (!(node instanceof HBox) || !(node.getUserData() instanceof Tab)) {
+				continue;
+			}
+			Tab tab = (Tab) node.getUserData();
+			int index = tabPane.getTabs().indexOf(tab);
+			node.getStyleClass().removeAll(STEP_CURRENT_CLASS, STEP_COMPLETED_CLASS, STEP_DISABLED_CLASS, STEP_ERROR_CLASS);
+			Label badge = (Label) ((HBox) node).getChildren().get(0);
+			badge.setText(String.valueOf(index + 1));
+			if (index == selected) {
+				node.getStyleClass().add(STEP_CURRENT_CLASS);
+			} else if (index >= 0 && index < selected) {
+				node.getStyleClass().add(STEP_COMPLETED_CLASS);
+				badge.setText("\u2713");
+			}
+			if (tab.isDisabled()) {
+				// a step switched off by the process rules is skipped, not completed
+				node.getStyleClass().remove(STEP_COMPLETED_CLASS);
+				node.getStyleClass().add(STEP_DISABLED_CLASS);
+				badge.setText("\u2013");
+			}
+			if (tab.getStyleClass().contains(TAB_LABEL_ERROR_CLASS)) {
+				node.getStyleClass().add(STEP_ERROR_CLASS);
+				badge.setText("!");
+			}
+		}
+		ProgressBar progress = (ProgressBar) stepRail.getChildren().get(1);
+		HBox progressLabel = (HBox) stepRail.getChildren().get(2);
+		int position = Math.max(selected, 0) + 1;
+		progress.setProgress(count <= 1 ? 1.0 : (double) (position - 1) / (count - 1));
+		String progressText = MessageFormat.format(getLabelOrDefault(STEP_PROGRESS_KEY, "{0} / {1}"), position, count);
+		setTokenizedText(progressLabel, progressText, "stepProgressToken");
 	}
 
 	public void populateScreens() throws Exception {
@@ -756,8 +994,8 @@ public class GenericController extends BaseController {
 			for(Entry<String, List<UiFieldDTO>> groupEntry : screenFieldGroups.entrySet()) {
 				FlowPane groupFlowPane = new FlowPane();
 				groupFlowPane.prefWidthProperty().bind(gridPane.widthProperty());
-				groupFlowPane.setHgap(20);
-				groupFlowPane.setVgap(20);
+				groupFlowPane.setHgap(24);
+				groupFlowPane.setVgap(16);
 
 				for(UiFieldDTO fieldDTO : groupEntry.getValue()) {
 					try {
@@ -773,7 +1011,7 @@ public class GenericController extends BaseController {
 				gridPane.add(groupFlowPane, 0, rowIndex++);
 			}
 
-			screenGridPane.setStyle("-fx-background-color: white;");
+			screenGridPane.setStyle("-fx-background-color: -mx-surface;"); // theme surface token
 			screenGridPane.add(gridPane, 1, 1);
 			final ScrollPane scrollPane = new ScrollPane(screenGridPane);
 			scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -785,6 +1023,7 @@ public class GenericController extends BaseController {
 		//refresh to reflect the initial visibility configuration
 		refreshFields();
 		addPreviewAndAuthScreen(tabPane);
+		buildStepRail(tabPane);
 	}
 
 
@@ -847,6 +1086,7 @@ public class GenericController extends BaseController {
 			webView.setId("webView");
 			webView.prefWidthProperty().bind(tabPane.widthProperty());
 			webView.prefHeightProperty().bind(tabPane.heightProperty());
+			TemplateTheme.apply(webView.getEngine());
 			webView.getEngine().loadContent(content);
 			final GridPane gridPane = new GridPane();
 			gridPane.prefWidthProperty().bind(tabPane.widthProperty());
@@ -930,7 +1170,10 @@ public class GenericController extends BaseController {
 
 	public void refreshFields() {
 		orderedScreens.values().forEach(screen -> { refreshScreenVisibility(screen.getName()); });
-		showHideErrorNotification(null);
+		if (stepErrorShown)
+			revalidateCurrentStep();
+		else
+			showHideErrorNotification(null);
 	}
 
 	/*public List<UiFieldDTO> getProofOfExceptionFields() {
