@@ -65,6 +65,8 @@ public class ApplicantDisplayService {
 	private ApplicantDisplayWindow window;
 	private Phase phase = Phase.WELCOME;
 	private String registrationId;
+	/** id shown on the "submitted" page */
+	private String completedId;
 	private List<String> applicantLanguages = List.of();
 	private int lastFingerprint;
 
@@ -243,6 +245,14 @@ public class ApplicantDisplayService {
 	/** every second: the registration on screen must still be the operator's; pick up unannounced changes */
 	private void checkSession() {
 		try {
+			if (phase == Phase.COMPLETED) {
+				// the next applicant must not see the previous one's application id
+				String current = reader.currentRegistrationId();
+				if (current != null && !current.equals(completedId)) {
+					showWelcome();
+				}
+				return;
+			}
 			if (phase != Phase.FORM) {
 				return;
 			}
@@ -260,6 +270,7 @@ public class ApplicantDisplayService {
 	private void showWelcome() {
 		phase = Phase.WELCOME;
 		registrationId = null;
+		completedId = null;
 		applicantLanguages = List.of();
 		unwatchFocus();
 		stop(refreshDelay);
@@ -271,7 +282,7 @@ public class ApplicantDisplayService {
 	}
 
 	private void showCompleted() {
-		String completedId = registrationId;
+		completedId = registrationId;
 		phase = Phase.COMPLETED;
 		registrationId = null;
 		unwatchFocus();

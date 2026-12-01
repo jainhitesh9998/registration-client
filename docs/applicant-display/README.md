@@ -12,7 +12,7 @@ created. It is **off by default**.
 | A form step (consent, demographics, documents, biometrics, ...) | The same step as the operator: step list, step title, and that step's fields grouped exactly like the form, with labels and values in every language the applicant chose. The field being typed is outlined ("Being entered") and kept in view; a value that just changed flashes briefly |
 | Preview | "Review all your details": every step's fields, in every chosen language |
 | Operator authentication (and supervisor authentication after exceptions) | The same review, under an "Almost done" banner. The operator's sign-off is not a step of the applicant's and its screen is never shown |
-| Packet created | "Registration submitted" with the application ID, then the welcome page after a configurable time |
+| Packet created | "Registration submitted" with the application ID, then the welcome page after a configurable time, or as soon as the next registration starts |
 | Cancel, Home, logout, session timeout | Welcome page immediately |
 
 Field by field:
@@ -69,7 +69,9 @@ the others follow on muted lines), whatever language the operator's screens are 
   English, French, Arabic, Sinhala and Tamil included (the non-English ones need a native speaker's review).
   A country can override any key, or add a language, in its `labels_<lang>.properties`; a language with
   neither falls back to English.
-* Right-to-left languages (Arabic) lay the screen out right to left; each value is shown in its own direction.
+* Right-to-left languages (Arabic) lay the screen out right to left. Every line takes the direction of its own
+  script, so an English line on an Arabic screen keeps its punctuation, and right-to-left text mixing words and
+  numbers ("الخطوة 2 من 5", "العمر: 36") keeps its spaces.
 
 Note that the client itself (the operator's screens) ships with English, French and Arabic label bundles only;
 a Sinhala or Tamil deployment supplies its own `labels_si` / `messages_si` (and `_ta`). The applicant screen does
@@ -82,7 +84,7 @@ not depend on those.
 * One registration at a time, and only while it is the one in the operator's session. Besides the explicit
   "closed" event, a check every second returns the screen to the welcome page if the session no longer holds
   that registration (cancel, home, logout, session timeout), so a missed event cannot leave data on screen.
-* After submission only the application ID is shown.
+* After submission only the application ID is shown, and it is cleared as soon as another registration starts.
 * Fingerprint, iris, exception-photo and document images are never shown; the face photo can be switched off;
   any field can be hidden by configuration.
 * Read-only: input other than scrolling is ignored, and the window hands the focus back to the operator.
@@ -129,9 +131,20 @@ is from an English registration.
 
 ## Verified
 
-On macOS with a simulated second screen (fallback window), against the offline test data: new registration
-in English, in English + Sinhala + Tamil, and with Sinhala as the main language (Sinhala, Tamil, English;
-packets created), biometric exceptions with exception photo and
-supervisor authentication (packet created), cancel mid-way, completion timeout, focus tracking, scrolling,
-and the feature switched off (no window, form unchanged). Unit tests cover the settings and texts. Not yet
-tried on Windows with a physical second monitor.
+On macOS against the offline test data, with the view as a window (no physical second monitor yet):
+
+* New registration in English; English + Sinhala + Tamil; Sinhala first (operator screens in English);
+  Arabic first (right to left) — packets created.
+* Update UIN (only the selected field groups appear), Lost UIN, Biometric correction.
+* Biometric exceptions with exception photo and supervisor authentication — packet created.
+* Cancel mid-way, logout mid-way, session idle timeout mid-way: back to the welcome page at once.
+* "Submitted" page: cleared by its timer and when the next registration starts.
+* Field focus tracking, scrolling, the operator's authentication not shown.
+* The full scripted regression (registration, approval, re-registration, upload, dashboard, update, lost,
+  correction, settings, onboarding) from a fresh database, with the feature on and off: identical outcome
+  (packets created and approved, re-registration pushed; the same known harness timing stalls in both runs),
+  no applicant-display errors.
+* Feature off: no window, form unchanged. Unit tests cover the settings and texts.
+
+Still to check on the target setup: Windows with a physical second monitor (placement, monitor
+plugged in / removed while running, focus staying with the operator, touch input ignored).

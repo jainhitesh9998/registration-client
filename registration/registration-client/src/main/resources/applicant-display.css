@@ -36,12 +36,15 @@
 	-fx-font-size: 15px;
 }
 
-.applicantDisplay .adStepProgress {
-	-fx-font-size: 17px;
-	-fx-text-fill: -mx-text-secondary;
+.adStepProgress {
 	-fx-background-color: -mx-surface-muted;
 	-fx-background-radius: 999;
 	-fx-padding: 6 16 6 16;
+}
+
+.applicantDisplay .adStepProgressText {
+	-fx-font-size: 17px;
+	-fx-text-fill: -mx-text-secondary;
 }
 
 /* ---- step rail (mirrors the operator's step list) ---------------------- */

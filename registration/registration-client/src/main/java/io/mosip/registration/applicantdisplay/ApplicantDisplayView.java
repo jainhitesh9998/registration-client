@@ -178,10 +178,12 @@ class ApplicantDisplayView {
 		header.getChildren().add(spacer);
 		if (snapshot.currentStep() >= 0) {
 			String language = snapshot.languages().get(0);
-			Label progress = new Label(text(language, ApplicantDisplayTexts.STEP_PROGRESS,
-					snapshot.currentStep() + 1, snapshot.steps().size()));
-			progress.getStyleClass().add("adStepProgress");
-			header.getChildren().add(progress);
+			Node progress = mixed(text(language, ApplicantDisplayTexts.STEP_PROGRESS,
+					snapshot.currentStep() + 1, snapshot.steps().size()), "adStepProgressText");
+			HBox pill = new HBox(progress);
+			pill.setAlignment(Pos.CENTER);
+			pill.getStyleClass().add("adStepProgress");
+			header.getChildren().add(pill);
 		}
 		return header;
 	}
@@ -199,7 +201,7 @@ class ApplicantDisplayView {
 			});
 			badge.getStyleClass().add("adStepBadge");
 			badge.setMinWidth(Region.USE_PREF_SIZE);
-			Label title = new Label(pick(step.label(), snapshot.languages()));
+			Label title = oriented(new Label(pick(step.label(), snapshot.languages())));
 			title.setWrapText(true);
 			title.getStyleClass().add("adStepTitle");
 			HBox item = new HBox(12, badge, title);
@@ -346,8 +348,8 @@ class ApplicantDisplayView {
 		head.setAlignment(Pos.CENTER_LEFT);
 		// a text to read (consent) has no field name of its own and nothing to fill in
 		if (!labels.isEmpty() || !html) {
-			Label title = new Label((labels.isEmpty() ? field.id() : labels.get(0))
-					+ (field.required() && !html ? " *" : ""));
+			Label title = oriented(new Label((labels.isEmpty() ? field.id() : labels.get(0))
+					+ (field.required() && !html ? " *" : "")));
 			title.getStyleClass().add("adFieldLabel");
 			title.setWrapText(true);
 			head.getChildren().add(title);
@@ -405,9 +407,7 @@ class ApplicantDisplayView {
 			tile.getChildren().add(line);
 		}
 		if (field.detail() != null) {
-			Label detail = new Label(text(languages.get(0), ApplicantDisplayTexts.AGE, field.detail()));
-			detail.getStyleClass().add("adDetail");
-			tile.getChildren().add(detail);
+			tile.getChildren().add(mixed(text(languages.get(0), ApplicantDisplayTexts.AGE, field.detail()), "adDetail"));
 		}
 	}
 
@@ -416,7 +416,7 @@ class ApplicantDisplayView {
 		Label mark = new Label(yes ? "✓" : "✕");
 		mark.getStyleClass().addAll("adCheckMark", yes ? "adCheckYes" : "adCheckNo");
 		mark.setMinWidth(Region.USE_PREF_SIZE);
-		Label text = new Label(text(languages.get(0), yes ? ApplicantDisplayTexts.YES : ApplicantDisplayTexts.NO));
+		Label text = oriented(new Label(text(languages.get(0), yes ? ApplicantDisplayTexts.YES : ApplicantDisplayTexts.NO)));
 		text.getStyleClass().add("adValue");
 		HBox line = new HBox(10, mark, text);
 		line.setAlignment(Pos.CENTER_LEFT);
@@ -436,9 +436,7 @@ class ApplicantDisplayView {
 		orient(type, name.language());
 		tile.getChildren().add(type);
 		if (field.detail() != null) {
-			Label reference = new Label(text(language, ApplicantDisplayTexts.REFERENCE, field.detail()));
-			reference.getStyleClass().add("adDetail");
-			tile.getChildren().add(reference);
+			tile.getChildren().add(mixed(text(language, ApplicantDisplayTexts.REFERENCE, field.detail()), "adDetail"));
 		}
 		tile.getChildren().add(field.complete()
 				? chip(CHECK + text(language, ApplicantDisplayTexts.SCANNED), "adChipSuccess")
@@ -470,7 +468,7 @@ class ApplicantDisplayView {
 		HBox.setHgrow(rows, Priority.ALWAYS);
 		for (BiometricGroup group : field.biometrics()) {
 			boolean pending = group.items().stream().anyMatch(item -> item.state() == CaptureState.PENDING);
-			Label name = new Label(text(language, ApplicantDisplayTexts.MODALITY + group.modality()));
+			Label name = oriented(new Label(text(language, ApplicantDisplayTexts.MODALITY + group.modality())));
 			name.getStyleClass().add("adBioName");
 			name.setMinWidth(160);
 			name.setPrefWidth(160);
@@ -504,7 +502,7 @@ class ApplicantDisplayView {
 				.forEach(item -> exceptions.add(text(language, ApplicantDisplayTexts.MODALITY + group.modality())
 						+ " \u2013 " + text(language, ApplicantDisplayTexts.PART + item.attribute()))));
 		if (!exceptions.isEmpty()) {
-			Label note = new Label(text(language, ApplicantDisplayTexts.EXCEPTIONS, String.join(", ", exceptions)));
+			Label note = oriented(new Label(text(language, ApplicantDisplayTexts.EXCEPTIONS, String.join(", ", exceptions))));
 			note.getStyleClass().add("adBioException");
 			note.setWrapText(true);
 			rows.getChildren().add(note);
@@ -516,13 +514,13 @@ class ApplicantDisplayView {
 	// ---------------------------------------------------------------- helpers
 
 	private Node empty(List<String> languages, String key) {
-		Label empty = new Label(text(languages.get(0), key));
+		Label empty = oriented(new Label(text(languages.get(0), key)));
 		empty.getStyleClass().add("adEmpty");
 		return empty;
 	}
 
 	private static Label chip(String text, String styleClass) {
-		Label chip = new Label(text);
+		Label chip = oriented(new Label(text));
 		chip.getStyleClass().addAll("adChip", styleClass);
 		chip.setMinWidth(Region.USE_PREF_SIZE);
 		return chip;
@@ -532,7 +530,7 @@ class ApplicantDisplayView {
 	private static VBox stack(List<String> lines, String primaryClass, String secondaryClass) {
 		VBox box = new VBox(2);
 		for (int index = 0; index < lines.size(); index++) {
-			Label label = new Label(lines.get(index));
+			Label label = oriented(new Label(lines.get(index)));
 			label.setWrapText(true);
 			label.getStyleClass().add(index == 0 ? primaryClass : secondaryClass);
 			if (index > 0) {
@@ -541,6 +539,50 @@ class ApplicantDisplayView {
 			box.getChildren().add(label);
 		}
 		return box;
+	}
+
+	/**
+	 * A text laid out in its own script's direction, whatever the screen's direction: an English line on an
+	 * Arabic screen keeps its punctuation in place ("Tell the officer ... wrong.", "Full Name *").
+	 */
+	private static Label oriented(Label label) {
+		String text = label.getText();
+		if (text != null && !text.isEmpty()) {
+			label.setNodeOrientation(hasRightToLeft(text) ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
+		}
+		return label;
+	}
+
+	/**
+	 * Right-to-left text mixing words and numbers loses the spaces next to the numbers in JavaFX ("Step2 of5");
+	 * one label per word, in a right-to-left row, reads correctly. Other text is a plain label.
+	 */
+	private static Node mixed(String text, String styleClass) {
+		if (!hasRightToLeft(text) || !text.chars().anyMatch(Character::isDigit)) {
+			Label label = oriented(new Label(text));
+			label.getStyleClass().add(styleClass);
+			return label;
+		}
+		HBox words = new HBox(5);
+		words.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
+		words.setAlignment(Pos.CENTER_LEFT);
+		for (String word : text.trim().split("\\s+")) {
+			Label label = new Label(word);
+			label.getStyleClass().add(styleClass);
+			label.setNodeOrientation(hasRightToLeft(word) ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT);
+			words.getChildren().add(label);
+		}
+		return words;
+	}
+
+	private static boolean hasRightToLeft(String text) {
+		return text.codePoints().anyMatch(c -> {
+			Character.UnicodeBlock block = Character.UnicodeBlock.of(c);
+			return block == Character.UnicodeBlock.ARABIC || block == Character.UnicodeBlock.HEBREW
+					|| block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A
+					|| block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_B
+					|| block == Character.UnicodeBlock.SYRIAC || block == Character.UnicodeBlock.THAANA;
+		});
 	}
 
 	/** like stack, for the centred pages: every language's line centred under the first */
