@@ -489,6 +489,7 @@ public class BiometricFxControl extends FxControl {
 
 		addRemoveCaptureStatusMark(modalityView, modality);
 		displayExceptionPhoto();
+		notifyDataChanged();
 	}
 
 	@Override

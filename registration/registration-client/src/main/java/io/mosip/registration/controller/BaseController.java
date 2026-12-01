@@ -60,6 +60,7 @@ import io.mosip.registration.controller.reg.RegistrationPreviewController;
 import io.mosip.registration.controller.reg.UserOnboardParentController;
 import io.mosip.registration.dto.AuthenticationValidatorDTO;
 import io.mosip.registration.dto.RegistrationDTO;
+import io.mosip.registration.event.RegistrationFormEvent;
 import io.mosip.registration.dto.ResponseDTO;
 import io.mosip.registration.dto.mastersync.GenericDto;
 import io.mosip.registration.dto.packetmanager.BiometricsDto;
@@ -701,6 +702,7 @@ public class BaseController {
 	 */
 	protected void clearRegistrationData() {
 
+		Object closedRegistration = SessionContext.map().get(RegistrationConstants.REGISTRATION_DATA);
 		SessionContext.map().remove(RegistrationConstants.REGISTRATION_ISEDIT);
 		SessionContext.map().remove(RegistrationConstants.REGISTRATION_PANE1_DATA);
 		SessionContext.map().remove(RegistrationConstants.REGISTRATION_PANE2_DATA);
@@ -728,6 +730,8 @@ public class BaseController {
 		SessionContext.userMap().remove(RegistrationConstants.TOGGLE_BIO_METRIC_EXCEPTION);
 		SessionContext.userMap().remove(RegistrationConstants.IS_LOW_QUALITY_BIOMETRICS);
 		SessionContext.map().remove(RegistrationConstants.DUPLICATE_FINGER);
+		RegistrationFormEvent.publish(RegistrationFormEvent.Type.CLOSED, closedRegistration instanceof RegistrationDTO
+				? ((RegistrationDTO) closedRegistration).getRegistrationId() : null);
 
 		if (SessionContext.map().get(RegistrationConstants.REGISTRATION_DATA) != null) {
 			RegistrationDTO registrationDTO = (RegistrationDTO) SessionContext.map().get(RegistrationConstants.REGISTRATION_DATA);

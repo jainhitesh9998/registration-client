@@ -50,6 +50,7 @@ import io.mosip.registration.entity.PreRegistrationList;
 import io.mosip.registration.entity.ProcessSpec;
 import io.mosip.registration.entity.SyncControl;
 import io.mosip.registration.enums.FlowType;
+import io.mosip.registration.event.RegistrationFormEvent;
 import io.mosip.registration.enums.Role;
 import io.mosip.registration.exception.PreConditionCheckException;
 import io.mosip.registration.exception.RegBaseCheckedException;
@@ -511,6 +512,7 @@ public class PacketHandlerController extends BaseController implements Initializ
 						Parent createRoot = getRoot(RegistrationConstants.ACK_RECEIPT_PATH);
 						getScene(createRoot).setRoot(createRoot);
 						setIsAckOpened(true);
+						RegistrationFormEvent.publish(RegistrationFormEvent.Type.COMPLETED, registrationDTO.getRegistrationId());
 						LOGGER.info(PACKET_HANDLER, APPLICATION_NAME, APPLICATION_ID, "Showing receipt ended.");
 						return;
 					}

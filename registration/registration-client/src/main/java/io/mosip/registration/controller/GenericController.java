@@ -22,6 +22,7 @@ import org.springframework.stereotype.Controller;
 import io.mosip.kernel.core.idvalidator.exception.InvalidIDException;
 import io.mosip.kernel.core.idvalidator.spi.PridValidator;
 import io.mosip.kernel.core.logger.spi.Logger;
+import io.mosip.registration.event.RegistrationFormEvent;
 import io.mosip.registration.config.AppConfig;
 import io.mosip.registration.constants.AuditEvent;
 import io.mosip.registration.constants.AuditReferenceIdTypes;
@@ -847,6 +848,9 @@ public class GenericController extends BaseController {
 		tabPane.setMinSize(0, 0);
 
 		setTabSelectionChangeEventHandler(tabPane);
+		// listeners outside the form (e.g. the applicant display) follow the current step
+		tabPane.getSelectionModel().selectedIndexProperty().addListener((observable, oldValue, newValue) ->
+				RegistrationFormEvent.publish(RegistrationFormEvent.Type.STEP_CHANGED, tabPane.getId()));
 		anchorPane.getChildren().add(tabPane);
 		addNavigationButtons(processSpecDto);
 		return tabPane;
@@ -1024,6 +1028,7 @@ public class GenericController extends BaseController {
 		refreshFields();
 		addPreviewAndAuthScreen(tabPane);
 		buildStepRail(tabPane);
+		RegistrationFormEvent.publish(RegistrationFormEvent.Type.OPENED, registrationDTO.getRegistrationId());
 	}
 
 
@@ -1174,6 +1179,10 @@ public class GenericController extends BaseController {
 			revalidateCurrentStep();
 		else
 			showHideErrorNotification(null);
+		RegistrationDTO registrationDTO = getRegistrationDTOFromSession();
+		if (registrationDTO != null) {
+			RegistrationFormEvent.publish(RegistrationFormEvent.Type.DATA_CHANGED, registrationDTO.getRegistrationId());
+		}
 	}
 
 	/*public List<UiFieldDTO> getProofOfExceptionFields() {

@@ -20,6 +20,7 @@ import io.mosip.registration.dto.RegistrationDTO;
 import io.mosip.registration.dto.mastersync.GenericDto;
 import io.mosip.registration.dto.schema.UiFieldDTO;
 import io.mosip.registration.enums.FlowType;
+import io.mosip.registration.event.RegistrationFormEvent;
 import io.mosip.registration.validator.RequiredFieldValidator;
 import javafx.geometry.NodeOrientation;
 import javafx.scene.Node;
@@ -170,6 +171,19 @@ public abstract class FxControl  {
 	/**
 	 *
 	 */
+	/**
+	 * Tells listeners outside the form (e.g. the applicant display) that this field's data changed, for changes
+	 * that do not go through {@link #refreshFields()} (documents, biometrics).
+	 */
+	protected void notifyDataChanged() {
+		java.util.Map<String, Object> session = SessionContext.map();
+		Object registration = session == null ? null : session.get(RegistrationConstants.REGISTRATION_DATA);
+		if (registration instanceof RegistrationDTO) {
+			RegistrationFormEvent.publish(RegistrationFormEvent.Type.DATA_CHANGED,
+					((RegistrationDTO) registration).getRegistrationId());
+		}
+	}
+
 	public void refreshFields() {
 		LOGGER.info(loggerClassName, APPLICATION_NAME, APPLICATION_ID, "Refreshing fields from fx control");
 		GenericController genericController = ClientApplication.getApplicationContext().getBean(GenericController.class);
