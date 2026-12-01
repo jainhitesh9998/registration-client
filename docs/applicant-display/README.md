@@ -54,8 +54,26 @@ applies from the next registration.
 | `mosip.registration.applicant.display.completed.seconds` | `20` | How long "Registration submitted" stays (3 to 600) |
 
 The window covers the chosen screen without a title bar, follows monitors being connected or removed, and
-never keeps the keyboard focus (the operator keeps typing). Its texts are the `applicantDisplay.*` keys in
-the label bundles (English, French and Arabic included; English is used for a language without them).
+never keeps the keyboard focus (the operator keeps typing).
+
+## Languages
+
+The applicant screen is in the **applicant's** languages, in the order they chose them (the first one leads;
+the others follow on muted lines), whatever language the operator's screens are in:
+
+* Field labels, step names, the process name and the recorded values come from the UI spec and master data,
+  so they are in every language the spec and the data have.
+* The display's own texts (headings, hints, Yes / No, statuses, finger / eye / face names, "Step n of m") are
+  the `applicantDisplay.*` keys of the feature's own bundle,
+  [`applicantdisplay_<lang>.properties`](../../registration/registration-client/src/main/resources/), with
+  English, French, Arabic, Sinhala and Tamil included (the non-English ones need a native speaker's review).
+  A country can override any key, or add a language, in its `labels_<lang>.properties`; a language with
+  neither falls back to English.
+* Right-to-left languages (Arabic) lay the screen out right to left; each value is shown in its own direction.
+
+Note that the client itself (the operator's screens) ships with English, French and Arabic label bundles only;
+a Sinhala or Tamil deployment supplies its own `labels_si` / `messages_si` (and `_ta`). The applicant screen does
+not depend on those.
 
 ## Security and privacy
 
@@ -112,7 +130,8 @@ is from an English registration.
 ## Verified
 
 On macOS with a simulated second screen (fallback window), against the offline test data: new registration
-in English and in English + Sinhala + Tamil (packets created), biometric exceptions with exception photo and
+in English, in English + Sinhala + Tamil, and with Sinhala as the main language (Sinhala, Tamil, English;
+packets created), biometric exceptions with exception photo and
 supervisor authentication (packet created), cancel mid-way, completion timeout, focus tracking, scrolling,
 and the feature switched off (no window, form unchanged). Unit tests cover the settings and texts. Not yet
 tried on Windows with a physical second monitor.

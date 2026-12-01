@@ -28,6 +28,17 @@ public class ApplicantDisplayTextsTest {
 	}
 
 	@Test
+	public void usesTheApplicantsLanguageFromItsOwnBundle() {
+		// MOSIP codes are ISO 639-3; the bundles are named by ISO 639-1
+		assertEquals("\u0DC3\u0DCF\u0DAF\u0DBB\u0DBA\u0DD9\u0DB1\u0DCA \u0DB4\u0DD2\u0DC5\u0DD2\u0D9C\u0DB1\u0DD2\u0DB8\u0DD4",
+				ApplicantDisplayTexts.text("sin", ApplicantDisplayTexts.WELCOME));
+		assertEquals("\u0B86\u0BB3\u0BCD\u0B95\u0BBE\u0B9F\u0BCD\u0B9F\u0BBF \u0BB5\u0BBF\u0BB0\u0BB2\u0BCD",
+				ApplicantDisplayTexts.text("tam", ApplicantDisplayTexts.PART + "leftIndex"));
+		assertEquals("Main gauche", ApplicantDisplayTexts.text("fra", ApplicantDisplayTexts.MODALITY + "FINGERPRINT_SLAB_LEFT"));
+		assertEquals("Index Finger", ApplicantDisplayTexts.text("eng", ApplicantDisplayTexts.PART + "rightIndex"));
+	}
+
+	@Test
 	public void fallsBackToEnglishAndFormatsArguments() {
 		// no label bundles are loaded in a unit test
 		assertEquals("Welcome", ApplicantDisplayTexts.text("xyz", ApplicantDisplayTexts.WELCOME));

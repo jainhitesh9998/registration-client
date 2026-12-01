@@ -202,7 +202,10 @@ public class ApplicantFormReader {
 		if (summarise) {
 			currentIndex = steps.size();
 		}
-		steps.add(new Step("PREVIEW", StepKind.PREVIEW, bundleLabels(languages, RegistrationConstants.previewHeader),
+		Map<String, String> reviewLabel = new HashMap<>();
+		languages.forEach(language -> reviewLabel.put(language,
+				ApplicantDisplayTexts.text(language, ApplicantDisplayTexts.REVIEW_STEP)));
+		steps.add(new Step("PREVIEW", StepKind.PREVIEW, reviewLabel,
 				stepState(summarise, currentScreen, currentIndex, true)));
 
 		String focused = groups.isEmpty() ? null : focusedFieldId(formScene, controls);
@@ -496,17 +499,5 @@ public class ApplicantFormReader {
 
 	private Map<String, String> label(Map<String, String> labels) {
 		return labels == null ? Map.of() : Collections.unmodifiableMap(new HashMap<>(labels));
-	}
-
-	private Map<String, String> bundleLabels(List<String> languages, String key) {
-		Map<String, String> labels = new HashMap<>();
-		for (String language : languages) {
-			try {
-				labels.put(language, ApplicationContext.getBundle(language, RegistrationConstants.LABELS).getString(key));
-			} catch (RuntimeException exception) {
-				// no bundle / key for this language
-			}
-		}
-		return labels;
 	}
 }

@@ -88,8 +88,8 @@ class ApplicantDisplayView {
 		reset();
 		VBox box = centered("adWelcome");
 		box.getChildren().add(logo(72));
-		box.getChildren().add(stack(texts(languages, ApplicantDisplayTexts.WELCOME), "adHeroTitle", "adHeroTitleSecondary"));
-		box.getChildren().add(stack(texts(languages, ApplicantDisplayTexts.WELCOME_HINT), "adHeroHint", "adHeroHint"));
+		box.getChildren().add(centeredStack(texts(languages, ApplicantDisplayTexts.WELCOME), "adHeroTitle", "adHeroTitleSecondary"));
+		box.getChildren().add(centeredStack(texts(languages, ApplicantDisplayTexts.WELCOME_HINT), "adHeroHint", "adHeroHint"));
 		setPage(null, null, box, null, languages);
 	}
 
@@ -100,7 +100,7 @@ class ApplicantDisplayView {
 		Label check = new Label("✓");
 		check.getStyleClass().add("adHeroIcon");
 		box.getChildren().add(check);
-		box.getChildren().add(stack(texts(languages, ApplicantDisplayTexts.COMPLETED_TITLE), "adHeroTitle", "adHeroTitleSecondary"));
+		box.getChildren().add(centeredStack(texts(languages, ApplicantDisplayTexts.COMPLETED_TITLE), "adHeroTitle", "adHeroTitleSecondary"));
 		if (registrationId != null) {
 			VBox id = new VBox(4);
 			id.setAlignment(Pos.CENTER);
@@ -114,7 +114,7 @@ class ApplicantDisplayView {
 			id.getChildren().add(number);
 			box.getChildren().add(id);
 		}
-		box.getChildren().add(stack(texts(languages, ApplicantDisplayTexts.COMPLETED_HINT), "adHeroHint", "adHeroHint"));
+		box.getChildren().add(centeredStack(texts(languages, ApplicantDisplayTexts.COMPLETED_HINT), "adHeroHint", "adHeroHint"));
 		setPage(null, null, box, null, languages);
 	}
 
@@ -470,7 +470,7 @@ class ApplicantDisplayView {
 		HBox.setHgrow(rows, Priority.ALWAYS);
 		for (BiometricGroup group : field.biometrics()) {
 			boolean pending = group.items().stream().anyMatch(item -> item.state() == CaptureState.PENDING);
-			Label name = new Label(text(language, group.modality()));
+			Label name = new Label(text(language, ApplicantDisplayTexts.MODALITY + group.modality()));
 			name.getStyleClass().add("adBioName");
 			name.setMinWidth(160);
 			name.setPrefWidth(160);
@@ -483,13 +483,8 @@ class ApplicantDisplayView {
 						? chip(text(language, ApplicantDisplayTexts.NOT_CAPTURED), "adChipPending")
 						: chip(CHECK + text(language, ApplicantDisplayTexts.CAPTURED), "adChipSuccess"));
 			} else {
-				List<String> names = new ArrayList<>();
-				group.items().forEach(item -> names.add(partName(text(language, item.attribute()), text(language, group.modality()))));
-				boolean ambiguous = names.stream().distinct().count() < names.size();
-				for (int index = 0; index < group.items().size(); index++) {
-					BiometricItem item = group.items().get(index);
-					// "Left Hand - Thumb Finger" / "Right Hand - Thumb Finger" under "Thumbs": keep the hand instead
-					String part = ambiguous ? sideName(text(language, item.attribute())) : names.get(index);
+				for (BiometricItem item : group.items()) {
+					String part = text(language, ApplicantDisplayTexts.PART + item.attribute());
 					parts.getChildren().add(switch (item.state()) {
 						case CAPTURED -> chip(CHECK + part, "adChipSuccess");
 						case EXCEPTION -> chip(CROSS + part, "adChipWarning");
@@ -503,9 +498,11 @@ class ApplicantDisplayView {
 			rows.getChildren().add(line);
 		}
 		List<String> exceptions = new ArrayList<>();
+		// named in full here ("Left Hand – Index Finger"): the chips above only say "Index Finger"
 		field.biometrics().forEach(group -> group.items().stream()
 				.filter(item -> item.state() == CaptureState.EXCEPTION)
-				.forEach(item -> exceptions.add(text(language, item.attribute()))));
+				.forEach(item -> exceptions.add(text(language, ApplicantDisplayTexts.MODALITY + group.modality())
+						+ " \u2013 " + text(language, ApplicantDisplayTexts.PART + item.attribute()))));
 		if (!exceptions.isEmpty()) {
 			Label note = new Label(text(language, ApplicantDisplayTexts.EXCEPTIONS, String.join(", ", exceptions)));
 			note.getStyleClass().add("adBioException");
@@ -517,20 +514,6 @@ class ApplicantDisplayView {
 	}
 
 	// ---------------------------------------------------------------- helpers
-
-	/** "Left Hand - Index Finger" shown under "Left Hand" reads as "Index Finger" */
-	private static String partName(String part, String modality) {
-		int dash = part.indexOf(" - ");
-		if (dash > 0) {
-			return part.substring(dash + 3);
-		}
-		return part.startsWith(modality + " ") ? part.substring(modality.length() + 1) : part;
-	}
-
-	private static String sideName(String part) {
-		int dash = part.indexOf(" - ");
-		return dash > 0 ? part.substring(0, dash) : part;
-	}
 
 	private Node empty(List<String> languages, String key) {
 		Label empty = new Label(text(languages.get(0), key));
@@ -557,6 +540,14 @@ class ApplicantDisplayView {
 			}
 			box.getChildren().add(label);
 		}
+		return box;
+	}
+
+	/** like stack, for the centred pages: every language's line centred under the first */
+	private static VBox centeredStack(List<String> lines, String primaryClass, String secondaryClass) {
+		VBox box = stack(lines, primaryClass, secondaryClass);
+		box.setAlignment(Pos.CENTER);
+		box.getChildren().forEach(line -> ((Label) line).setTextAlignment(javafx.scene.text.TextAlignment.CENTER));
 		return box;
 	}
 
